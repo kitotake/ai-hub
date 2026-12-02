@@ -82,7 +82,13 @@ fn keep_alive() -> i64 {
 
 impl Default for Persisted {
     fn default() -> Self {
-        Persisted { accounts: vec![], active: None, unload_after_secs: -1, compact: false, window: None }
+        Persisted {
+            accounts: vec![],
+            active: None,
+            unload_after_secs: -1,
+            compact: false,
+            window: None,
+        }
     }
 }
 
@@ -97,7 +103,12 @@ struct PageState {
 
 impl PageState {
     fn new(id: &str, state: &'static str, host: &str) -> Self {
-        PageState { id: id.to_string(), state, host: host.to_string(), load_ms: None }
+        PageState {
+            id: id.to_string(),
+            state,
+            host: host.to_string(),
+            load_ms: None,
+        }
     }
 }
 
@@ -139,10 +150,16 @@ impl Store {
     /// Tab-separated metrics/events log, rotated at 512 KiB. BENCHMARK.ps1 -Latency reads it.
     fn log(&self, line: &str) {
         let path = self.dir.join("metrics.log");
-        if fs::metadata(&path).map(|m| m.len() > 512 * 1024).unwrap_or(false) {
+        if fs::metadata(&path)
+            .map(|m| m.len() > 512 * 1024)
+            .unwrap_or(false)
+        {
             let _ = fs::rename(&path, self.dir.join("metrics.old.log"));
         }
-        let ts = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
+        let ts = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_millis())
+            .unwrap_or(0);
         if let Ok(mut f) = OpenOptions::new().create(true).append(true).open(&path) {
             let _ = writeln!(f, "{ts}\t{line}");
         }
@@ -162,16 +179,23 @@ fn load_persisted(dir: &Path) -> Persisted {
         Ok(bytes) => match serde_json::from_slice::<Persisted>(&bytes) {
             Ok(p) => p,
             Err(_) => {
-                let ts = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+                let ts = SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .map(|d| d.as_secs())
+                    .unwrap_or(0);
                 let _ = fs::copy(&state, dir.join(format!("state.json.corrupt-{ts}")));
                 Persisted::default()
             }
         },
         Err(_) => match fs::read(dir.join("accounts.json")) {
             Ok(bytes) => {
-                let mut accounts = serde_json::from_slice::<Vec<Account>>(&bytes).unwrap_or_default();
+                let mut accounts =
+                    serde_json::from_slice::<Vec<Account>>(&bytes).unwrap_or_default();
                 migrate_legacy(&mut accounts);
-                Persisted { accounts, ..Persisted::default() }
+                Persisted {
+                    accounts,
+                    ..Persisted::default()
+                }
             }
             Err(_) => Persisted::default(),
         },
@@ -193,7 +217,8 @@ fn migrate_legacy(accounts: &mut [Account]) {
 /// Drops invalid/duplicate ids, clamps values, repairs dangling references.
 fn sanitize(data: &mut Persisted) {
     let mut seen = HashSet::new();
-    data.accounts.retain(|a| Uuid::parse_str(&a.id).is_ok() && seen.insert(a.id.clone()));
+    data.accounts
+        .retain(|a| Uuid::parse_str(&a.id).is_ok() && seen.insert(a.id.clone()));
     data.accounts.truncate(MAX_ACCOUNTS);
     for a in data.accounts.iter_mut() {
         a.name = normalize_name(&a.name).unwrap_or_else(|_| "Claude".to_string());
@@ -261,7 +286,9 @@ fn label(id: &str) -> String {
 }
 
 fn profile_bytes(id: &str) -> Result<[u8; 16], String> {
-    Uuid::parse_str(id).map(|u| u.into_bytes()).map_err(|e| format!("Invalid instance id: {e}"))
+    Uuid::parse_str(id)
+        .map(|u| u.into_bytes())
+        .map_err(|e| format!("Invalid instance id: {e}"))
 }
 
 fn require_account(app: &AppHandle, id: &str) -> Result<Account, String> {
@@ -280,7 +307,14 @@ fn publish_page(app: &AppHandle, ps: PageState) {
 }
 
 fn notify(app: &AppHandle, id: &str, text: String) {
-    let _ = app.emit_to("ui", "notice", Notice { id: id.to_string(), text });
+    let _ = app.emit_to(
+        "ui",
+        "notice",
+        Notice {
+            id: id.to_string(),
+            text,
+        },
+    );
 }
 
 /// Window inner size in logical pixels; None while minimised (0x0).
@@ -328,11 +362,16 @@ fn handle_page_load(app: &AppHandle, id: &str, event: PageLoadEvent, url: &Url) 
     let st = app.state::<Store>();
     let (state, load_ms) = match event {
         PageLoadEvent::Started => {
-            lock(&st.inner).load_started.insert(id.to_string(), Instant::now());
+            lock(&st.inner)
+                .load_started
+                .insert(id.to_string(), Instant::now());
             ("loading", None)
         }
         PageLoadEvent::Finished => {
-            let ms = lock(&st.inner).load_started.remove(id).map(|t| t.elapsed().as_millis() as u64);
+            let ms = lock(&st.inner)
+                .load_started
+                .remove(id)
+                .map(|t| t.elapsed().as_millis() as u64);
             (classify(url), ms)
         }
     };
@@ -340,7 +379,15 @@ fn handle_page_load(app: &AppHandle, id: &str, event: PageLoadEvent, url: &Url) 
     if let Some(ms) = load_ms {
         st.log(&format!("load\t{id}\t{ms}\t{host}\t{state}"));
     }
-    publish_page(app, PageState { id: id.to_string(), state, host, load_ms });
+    publish_page(
+        app,
+        PageState {
+            id: id.to_string(),
+            state,
+            host,
+            load_ms,
+        },
+    );
 }
 
 /// Popups are not supported in this POC. Plain https links go to the default browser.
@@ -363,12 +410,15 @@ fn handle_new_window(app: &AppHandle, id: &str, url: Url) -> NewWindowResponse<t
 fn ensure_webview(app: &AppHandle, id: &str) -> Result<(), String> {
     let lbl = label(id);
     if let Some(wv) = app.get_webview(&lbl) {
-        wv.show().map_err(|e| format!("Could not show the instance: {e}"))?;
+        wv.show()
+            .map_err(|e| format!("Could not show the instance: {e}"))?;
         layout(app);
         let _ = wv.set_focus();
         return Ok(());
     }
-    let win = app.get_window("main").ok_or_else(|| "The main window is not available.".to_string())?;
+    let win = app
+        .get_window("main")
+        .ok_or_else(|| "The main window is not available.".to_string())?;
     let bytes = profile_bytes(id)?;
     let (w, h) = geometry(app).unwrap_or((1280.0, 820.0));
     let sb = current_sidebar(app);
@@ -380,13 +430,17 @@ fn ensure_webview(app: &AppHandle, id: &str) -> Result<(), String> {
     let (app_win, id_win) = (app.clone(), id.to_string());
     let builder = WebviewBuilder::new(lbl, WebviewUrl::External(home))
         .profile_identifier(bytes) // isolated cookies / localStorage / IndexedDB / cache
-        .on_navigation(|url| nav_scheme_ok(url))
+        .on_navigation(nav_scheme_ok)
         .on_new_window(move |url, _features| handle_new_window(&app_win, &id_win, url))
         .on_page_load(move |_wv, payload| {
             handle_page_load(&app_load, &id_load, payload.event(), payload.url())
         });
 
-    let wv = match win.add_child(builder, LogicalPosition::new(sb, 0.0), LogicalSize::new((w - sb).max(1.0), h)) {
+    let wv = match win.add_child(
+        builder,
+        LogicalPosition::new(sb, 0.0),
+        LogicalSize::new((w - sb).max(1.0), h),
+    ) {
         Ok(wv) => wv,
         Err(e) => {
             publish_page(app, PageState::new(id, "error", ""));
@@ -470,7 +524,12 @@ async fn create_account(app: AppHandle, name: String) -> Result<Snapshot, String
             }
             let hues: Vec<u16> = g.data.accounts.iter().map(|a| a.hue).collect();
             let hue = next_hue(&hues);
-            g.data.accounts.push(Account { id: id.clone(), name, hue, used: false });
+            g.data.accounts.push(Account {
+                id: id.clone(),
+                name,
+                hue,
+                used: false,
+            });
         }
         st.persist()?;
         st.log(&format!("create\t{id}"));
@@ -486,7 +545,12 @@ async fn rename_account(app: AppHandle, id: String, name: String) -> Result<Snap
     let st = app.state::<Store>();
     {
         let mut g = lock(&st.inner);
-        let acc = g.data.accounts.iter_mut().find(|a| a.id == id).ok_or_else(|| "Unknown instance.".to_string())?;
+        let acc = g
+            .data
+            .accounts
+            .iter_mut()
+            .find(|a| a.id == id)
+            .ok_or_else(|| "Unknown instance.".to_string())?;
         acc.name = name;
     }
     st.persist()?;
@@ -498,7 +562,12 @@ async fn set_account_color(app: AppHandle, id: String, hue: u16) -> Result<Snaps
     let st = app.state::<Store>();
     {
         let mut g = lock(&st.inner);
-        let acc = g.data.accounts.iter_mut().find(|a| a.id == id).ok_or_else(|| "Unknown instance.".to_string())?;
+        let acc = g
+            .data
+            .accounts
+            .iter_mut()
+            .find(|a| a.id == id)
+            .ok_or_else(|| "Unknown instance.".to_string())?;
         acc.hue = hue % 360;
     }
     st.persist()?;
@@ -516,7 +585,9 @@ async fn select_account(app: AppHandle, id: String) -> Result<Snapshot, String> 
 
         // Park every other instance (also repairs any inconsistent state).
         for (lbl, wv) in app.webviews() {
-            let Some(other) = lbl.strip_prefix(PREFIX) else { continue };
+            let Some(other) = lbl.strip_prefix(PREFIX) else {
+                continue;
+            };
             if other == id {
                 continue;
             }
@@ -525,7 +596,10 @@ async fn select_account(app: AppHandle, id: String) -> Result<Snapshot, String> 
                 publish_page(&app, PageState::new(other, "unloaded", ""));
             } else {
                 let _ = wv.hide();
-                lock(&st.inner).hidden_since.entry(other.to_string()).or_insert_with(Instant::now);
+                lock(&st.inner)
+                    .hidden_since
+                    .entry(other.to_string())
+                    .or_insert_with(Instant::now);
             }
         }
 
@@ -547,7 +621,9 @@ async fn select_account(app: AppHandle, id: String) -> Result<Snapshot, String> 
 #[tauri::command]
 async fn reload_account(app: AppHandle, id: String) -> Result<Snapshot, String> {
     require_account(&app, &id)?;
-    let wv = app.get_webview(&label(&id)).ok_or_else(|| "This instance is not loaded. Select it first.".to_string())?;
+    let wv = app
+        .get_webview(&label(&id))
+        .ok_or_else(|| "This instance is not loaded. Select it first.".to_string())?;
     wv.reload().map_err(|e| format!("Reload failed: {e}"))?;
     publish_page(&app, PageState::new(&id, "loading", ""));
     Ok(snapshot(&app, None))
@@ -556,9 +632,12 @@ async fn reload_account(app: AppHandle, id: String) -> Result<Snapshot, String> 
 #[tauri::command]
 async fn home_account(app: AppHandle, id: String) -> Result<Snapshot, String> {
     require_account(&app, &id)?;
-    let wv = app.get_webview(&label(&id)).ok_or_else(|| "This instance is not loaded. Select it first.".to_string())?;
+    let wv = app
+        .get_webview(&label(&id))
+        .ok_or_else(|| "This instance is not loaded. Select it first.".to_string())?;
     let home = Url::parse(HOME).map_err(|e| e.to_string())?;
-    wv.navigate(home).map_err(|e| format!("Navigation failed: {e}"))?;
+    wv.navigate(home)
+        .map_err(|e| format!("Navigation failed: {e}"))?;
     Ok(snapshot(&app, None))
 }
 
@@ -567,8 +646,11 @@ async fn home_account(app: AppHandle, id: String) -> Result<Snapshot, String> {
 async fn navigate_account(app: AppHandle, id: String, url: String) -> Result<Snapshot, String> {
     require_account(&app, &id)?;
     let target = parse_navigable(&url)?;
-    let wv = app.get_webview(&label(&id)).ok_or_else(|| "This instance is not loaded. Select it first.".to_string())?;
-    wv.navigate(target).map_err(|e| format!("Navigation failed: {e}"))?;
+    let wv = app
+        .get_webview(&label(&id))
+        .ok_or_else(|| "This instance is not loaded. Select it first.".to_string())?;
+    wv.navigate(target)
+        .map_err(|e| format!("Navigation failed: {e}"))?;
     Ok(snapshot(&app, None))
 }
 
@@ -580,7 +662,9 @@ async fn open_external(app: AppHandle, id: String) -> Result<Snapshot, String> {
         Some(u) if u.scheme() == "https" => u.to_string(),
         _ => HOME.to_string(),
     };
-    app.opener().open_url(url, None::<&str>).map_err(|e| format!("Could not open the browser: {e}"))?;
+    app.opener()
+        .open_url(url, None::<&str>)
+        .map_err(|e| format!("Could not open the browser: {e}"))?;
     Ok(snapshot(&app, None))
 }
 
@@ -663,7 +747,12 @@ async fn orphan_ids(app: &AppHandle) -> Result<Vec<[u8; 16]>, String> {
     let known: HashSet<[u8; 16]> = {
         let st = app.state::<Store>();
         let g = lock(&st.inner);
-        let set = g.data.accounts.iter().filter_map(|a| profile_bytes(&a.id).ok()).collect();
+        let set = g
+            .data
+            .accounts
+            .iter()
+            .filter_map(|a| profile_bytes(&a.id).ok())
+            .collect();
         set
     };
     Ok(all.into_iter().filter(|b| !known.contains(b)).collect())
@@ -672,7 +761,10 @@ async fn orphan_ids(app: &AppHandle) -> Result<Vec<[u8; 16]>, String> {
 #[tauri::command]
 async fn scan_orphans(app: AppHandle) -> Result<Vec<String>, String> {
     let ids = orphan_ids(&app).await?;
-    Ok(ids.into_iter().map(|b| Uuid::from_bytes(b).to_string()).collect())
+    Ok(ids
+        .into_iter()
+        .map(|b| Uuid::from_bytes(b).to_string())
+        .collect())
 }
 
 #[tauri::command]
@@ -689,7 +781,11 @@ async fn purge_orphans(app: AppHandle) -> Result<Snapshot, String> {
     let notice = if failed.is_empty() {
         format!("Purged {ok} orphaned profile(s).")
     } else {
-        format!("Purged {ok}; {} failed: {}", failed.len(), failed.join("; "))
+        format!(
+            "Purged {ok}; {} failed: {}",
+            failed.len(),
+            failed.join("; ")
+        )
     };
     Ok(snapshot(&app, Some(notice)))
 }
@@ -720,13 +816,20 @@ async fn get_diagnostics(app: AppHandle) -> Result<String, String> {
         .filter_map(|l| l.strip_prefix(PREFIX).map(str::to_string))
         .collect();
     let webview = tauri::webview_version().unwrap_or_else(|e| format!("unknown ({e})"));
-    let saved = data.window.map(|s| format!("{:.0}x{:.0}", s.w, s.h)).unwrap_or_else(|| "none".to_string());
+    let saved = data
+        .window
+        .map(|s| format!("{:.0}x{:.0}", s.w, s.h))
+        .unwrap_or_else(|| "none".to_string());
     let mut lines = vec![
         "AI Hub POC diagnostics".to_string(),
         format!("version: {}", env!("CARGO_PKG_VERSION")),
         format!("os: {} {}", std::env::consts::OS, std::env::consts::ARCH),
         format!("webview runtime: {webview}"),
-        format!("instances: {} (live views: {})", data.accounts.len(), loaded.len()),
+        format!(
+            "instances: {} (live views: {})",
+            data.accounts.len(),
+            loaded.len()
+        ),
         format!("unload policy (s, -1 = never): {}", data.unload_after_secs),
         format!("compact sidebar: {}", data.compact),
         format!("saved window size: {saved}"),
@@ -745,7 +848,9 @@ async fn get_diagnostics(app: AppHandle) -> Result<String, String> {
             data.active.as_deref() == Some(a.id.as_str()),
             page.map(|p| p.state).unwrap_or("none"),
             page.map(|p| p.host.as_str()).unwrap_or("-"),
-            page.and_then(|p| p.load_ms).map(|m| m.to_string()).unwrap_or_else(|| "-".to_string()),
+            page.and_then(|p| p.load_ms)
+                .map(|m| m.to_string())
+                .unwrap_or_else(|| "-".to_string()),
         ));
     }
     lines.push("-- last log lines (ts_ms, event, id, ...) --".to_string());
@@ -782,7 +887,10 @@ fn main() {
                 }
             }
             let restore = data.active.clone();
-            let (win_w, win_h) = data.window.map(|s| clamp_window_size(s.w, s.h)).unwrap_or(DEFAULT_WINDOW);
+            let (win_w, win_h) = data
+                .window
+                .map(|s| clamp_window_size(s.w, s.h))
+                .unwrap_or(DEFAULT_WINDOW);
             let store = Store {
                 inner: Mutex::new(Inner {
                     data,

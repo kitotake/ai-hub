@@ -15,7 +15,10 @@ pub fn clamp_window_size(w: f64, h: f64) -> (f64, f64) {
     if !w.is_finite() || !h.is_finite() {
         return DEFAULT_WINDOW;
     }
-    (w.clamp(MIN_WINDOW.0, MAX_WINDOW.0), h.clamp(MIN_WINDOW.1, MAX_WINDOW.1))
+    (
+        w.clamp(MIN_WINDOW.0, MAX_WINDOW.0),
+        h.clamp(MIN_WINDOW.1, MAX_WINDOW.1),
+    )
 }
 
 pub fn sidebar_width(compact: bool) -> f64 {
@@ -66,7 +69,10 @@ pub fn classify(url: &Url) -> &'static str {
 /// Top-level navigation policy inside an instance: block local/privileged schemes only.
 /// Authentication flows hop across many hosts, so hosts are deliberately NOT restricted.
 pub fn nav_scheme_ok(url: &Url) -> bool {
-    !matches!(url.scheme(), "file" | "tauri" | "ipc" | "asset" | "ftp" | "javascript")
+    !matches!(
+        url.scheme(),
+        "file" | "tauri" | "ipc" | "asset" | "ftp" | "javascript"
+    )
 }
 
 /// Only the host is ever sent to the UI or logged: paths/queries/fragments can hold tokens.
@@ -82,7 +88,10 @@ pub fn parse_navigable(input: &str) -> Result<Url, String> {
     }
     match url.host_str() {
         Some(h) if is_claude_host(h) => Ok(url),
-        _ => Err("Only claude.ai, claude.com or anthropic.com links can be opened inside an instance.".into()),
+        _ => Err(
+            "Only claude.ai, claude.com or anthropic.com links can be opened inside an instance."
+                .into(),
+        ),
     }
 }
 
@@ -93,7 +102,9 @@ pub fn normalize_name(raw: &str) -> Result<String, String> {
         return Err("The name cannot be empty.".into());
     }
     if cleaned.chars().count() > MAX_NAME_CHARS {
-        return Err(format!("The name is limited to {MAX_NAME_CHARS} characters."));
+        return Err(format!(
+            "The name is limited to {MAX_NAME_CHARS} characters."
+        ));
     }
     Ok(cleaned)
 }
@@ -110,7 +121,13 @@ pub fn next_hue(existing: &[u16]) -> u16 {
     }
     (0u16..360)
         .step_by(5)
-        .max_by_key(|h| existing.iter().map(|e| circular_distance(*h, *e)).min().unwrap_or(180))
+        .max_by_key(|h| {
+            existing
+                .iter()
+                .map(|e| circular_distance(*h, *e))
+                .min()
+                .unwrap_or(180)
+        })
         .unwrap_or(255)
 }
 
@@ -135,7 +152,10 @@ mod tests {
     fn classify_pages() {
         assert_eq!(classify(&u("https://claude.ai/login")), "login");
         assert_eq!(classify(&u("https://claude.ai/new")), "ready");
-        assert_eq!(classify(&u("https://accounts.google.com/o/oauth2/v2/auth")), "google");
+        assert_eq!(
+            classify(&u("https://accounts.google.com/o/oauth2/v2/auth")),
+            "google"
+        );
         assert_eq!(classify(&u("https://example.com/")), "other");
         assert_eq!(classify(&u("about:blank")), "other");
         assert_eq!(classify(&u("chrome-error://chromewebdata/")), "error");
@@ -150,7 +170,10 @@ mod tests {
 
     #[test]
     fn redaction_keeps_only_host() {
-        assert_eq!(redact(&u("https://claude.ai/magic/abc?token=secret#frag")), "claude.ai");
+        assert_eq!(
+            redact(&u("https://claude.ai/magic/abc?token=secret#frag")),
+            "claude.ai"
+        );
     }
 
     #[test]
@@ -164,7 +187,10 @@ mod tests {
 
     #[test]
     fn names_are_normalised() {
-        assert_eq!(normalize_name("  Work \t account \n").unwrap(), "Work account");
+        assert_eq!(
+            normalize_name("  Work \t account \n").unwrap(),
+            "Work account"
+        );
         assert!(normalize_name("   ").is_err());
         assert!(normalize_name(&"x".repeat(MAX_NAME_CHARS + 1)).is_err());
         assert!(normalize_name(&"x".repeat(MAX_NAME_CHARS)).is_ok());

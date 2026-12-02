@@ -1,0 +1,10 @@
+[package]
+name = "ai-hub-logic"
+version = "0.0.2"
+edition = "2021"
+description = "Logique pure d'AI Hub (sans Tauri) : politique de navigation, persistance fiable, nettoyage des noms."
+publish = false
+
+[dependencies]
+url = "2"
+uuid = "1"

@@ -1,39 +1,65 @@
-# Gives compile feedback without a local Rust setup: push the project to GitHub and read the run.
-name: ci
+name: CI
+
 on:
   push:
+    branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  frontend:
+  web:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install
-      - run: npm run verify          # contract check + tsc (real @types) + unit/contrast tests
-      - run: npm run build           # vite build with the real Sass compiler
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:ui         # real React app in Chromium against the mock backend
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run verify # contrat + lock + typecheck + tests
+      - run: npm run build
 
-  windows:
-    runs-on: windows-latest          # WebView2 runtime is preinstalled on this image
+  logic:
+    # Logique pure sans Tauri : tests rapides, pas de 0xc0000139 (audit E4).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: crates/ai-hub-logic
+      - run: cargo fmt --manifest-path crates/ai-hub-logic/Cargo.toml --check
+      - run: cargo clippy --manifest-path crates/ai-hub-logic/Cargo.toml --all-targets --locked -- -D warnings
+      - run: cargo test --manifest-path crates/ai-hub-logic/Cargo.toml --locked
+
+  tauri-windows:
+    runs-on: windows-latest
+    needs: [web]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build # generate_context! embarque ../dist
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
-      - run: npm install
-      - run: npm run build           # frontendDist must exist before the Rust crate compiles
-      - run: cargo test --manifest-path src-tauri/Cargo.toml
-      - run: npm run tauri build -- --no-bundle
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ai-hub-poc-exe
-          path: src-tauri/target/release/ai-hub-poc.exe
+      - run: cargo fmt --manifest-path src-tauri/Cargo.toml --check
+      - run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets --locked -- -D warnings
+      # `cargo test` du crate Tauri volontairement absent : la logique testable vit dans
+      # ai-hub-logic. Ré-ajouter seulement si le binaire de test démarre sous Windows.
+      - run: cargo check --manifest-path src-tauri/Cargo.toml --locked

@@ -8,7 +8,9 @@
 use tauri::AppHandle;
 
 pub async fn list_profiles(app: &AppHandle) -> Result<Vec<[u8; 16]>, String> {
-    app.fetch_profile_identifiers().await.map_err(|e| e.to_string())
+    app.fetch_profile_identifiers()
+        .await
+        .map_err(|e| e.to_string())
 }
 
 pub async fn remove_profile(app: &AppHandle, id: [u8; 16]) -> Result<(), String> {
