@@ -1,71 +1,248 @@
-# AI Hub - Phase 2 POC (Windows)
+# AI Hub POC (Windows) - v0.0.2
 
-One native window, a React sidebar, one child WebView2 per Claude instance, each in its own
-WebView2 **named profile** (`profile_identifier`). No API, no iframe, no credential handling.
+One native window, one React sidebar, and one **child WebView2 per Claude instance**, each in its own
+WebView2 **named profile** (`profile_identifier`). Official `claude.ai` website only: no API, no iframe,
+no credential storage, no automated login, no user-agent spoofing.
 
-> STATUS: written against Tauri 2.13 docs but NOT compiled or run by the author (no Windows /
-> WebView2 in the authoring environment). All test results below are **NOT RUN** until you fill them in.
+> **Honest status.** The Rust backend has never been compiled and nothing has run on Windows/WebView2:
+> the authoring environment had no Rust toolchain, no Windows, no network. Everything that touches the
+> real runtime is **NOT RUN** (see the table below). Do not treat this as proven until you run the
+> manual tests on your machine.
 
-## Prerequisites (Windows 10/11)
-- Rust >= 1.92 (MSVC toolchain) + Visual Studio Build Tools (C++ workload)
-- Node.js >= 20
-- WebView2 Runtime (Evergreen, must be >= 101 for profiles; keep it current)
+## 1. What it does
 
-## Build and launch
+| Area | Implemented |
+|---|---|
+| Window | One native window. Fixed-width React sidebar (260 px, or a 68 px icon rail) + one content webview per instance. Layout follows resize, minimise and DPI change. |
+| Instances | Create, rename (inline), recolour, delete (two-step confirm). Max 20. Names are validated (trimmed, 40 chars). Colours are chosen to stay distinct. |
+| Isolation | Every instance = its own WebView2 profile, id = the account UUID. Remote pages get **no Tauri IPC** (the capability only targets the local `ui` webview). |
+| Persistence | `state.json` (atomic write; a corrupt file is copied to `state.json.corrupt-<ts>`; v1 `accounts.json` is migrated). Last active instance is reopened at start. |
+| Switching | Other instances are hidden (`hide`) or closed depending on the unload policy; focus goes to the page so you can type immediately. Concurrent switches are serialised. |
+| Memory policy | Keep hidden (default) / unload after 5 min / after 15 min / immediately. Login survives unloading because it lives in the profile on disk. |
+| Status | Loading indicator, "slow" after 20 s, sign-in/Google/other/error states, last switch time, page load time, live view count. |
+| Auth helpers | **Open in browser** (default browser, separate session). **Paste a claude.ai link** (e.g. an email sign-in link) to open it *inside* the instance, so the session lands in the right profile. Only https links on claude.ai / claude.com / anthropic.com are accepted. |
+| Links / popups | `target=_blank` links open in the default browser. Popups are denied (message shown). Only `file:`, `tauri:`, `ipc:`, `asset:`, `ftp:`, `javascript:` navigations are blocked; hosts are not restricted so sign-in redirects keep working. |
+| Privacy | Only the **host** of a page is sent to the UI or logged (paths/queries/fragments can hold sign-in tokens). |
+| Cleanup | Deleting an instance clears its data and deletes its profile (with retries). Maintenance panel scans/purges orphaned profiles. |
+| Robustness | Single-instance plugin (two app copies would fight over profiles), poisoned-lock recovery, documented lock discipline, creation failure leaves a visible error state. |
+| Metrics | `metrics.log` (switch/load timings) + `BENCHMARK.ps1` (RAM/CPU/latency/disk). |
+| Window | Last window size is saved on close and restored (clamped to sane bounds). Position and maximised state are not saved. |
+| Support | Maintenance > **Copy diagnostics**: versions, WebView2 runtime, settings, per-instance state and the last log lines. Instance names are omitted; falls back to a selectable text box if the clipboard is refused. |
+| Accessibility | Focus returns to the instance after rename, never falls on `<body>` after delete, status area is a polite live region, all controls are named, text contrast >= 4.5:1 (tested). |
+
+Not in scope for this POC: themes, animations beyond status feedback, settings screens, favourites, history,
+keyboard shortcuts across webviews, window-position persistence, Android.
+
+## 2. Architecture
+
+```
+src-tauri/src/main.rs   window + webviews, state, commands, janitor (unload policy)
+src-tauri/src/logic.rs  pure helpers + Rust unit tests (classify, link validation, names, hues, window clamp)
+src-tauri/src/compat.rs the ONLY place that calls the profile-management APIs whose signatures are unverified
+src/api.ts              typed invoke/listen layer (mirrors Rust structs)
+src/hooks/useHub.ts     all UI state and actions
+src/components/*        Sidebar, AccountList/Item, StatusPanel, Maintenance, Icon
+src/styles/*.scss       tokens, base, sidebar, accounts, status, responsive (last on purpose), OLED dark
+scripts/check-contract.mjs   static Rust<->TS contract check
+tests/*.test.*          unit tests (frontend logic, WCAG contrast guard on the SCSS tokens)
+tests/ui/               Playwright UI tests + mock Tauri backend (real React app in Chromium)
+.github/workflows/ci.yml  Ubuntu (verify, build, UI tests) + Windows (cargo test, release build)
+BENCHMARK.ps1           measurements
+```
+
+Window = `[ ui webview (local React) | acc-<uuid> webview (claude.ai, own profile) ]`.
+Tauri APIs used: `profile_identifier` (stable since 2.13, Windows = WebView2 named profile),
+`Window::add_child` / `WebviewBuilder` / `Manager::webviews` (**`unstable` feature**, desktop only).
+
+## 2a. API verification
+
+`docs/API-VERIFICATION.md` lists every Tauri call with its evidence level. Verified on docs.rs `tauri 2.13.0`: `WebviewBuilder::new`,
+`profile_identifier`, `on_navigation`, `on_new_window` (incl. `NewWindowResponse::Deny`), `on_page_load`, `Window::add_child`,
+`WindowBuilder::new`, the `unstable` requirement and the Windows deadlock rule (async commands only). Still unverified: the exact signatures of
+`remove_profile` / `fetch_profile_identifiers` (isolated in `compat.rs`), `Webview` method arguments, `Manager`/`Emitter` helpers, `tauri::webview_version`.
+
+## 2b. Security model
+
+| Concern | Measure | Status |
+|---|---|---|
+| Remote content reaching native APIs | The capability targets only the local `ui` webview; claude.ai pages get **no Tauri IPC**. | By config, not runtime-verified |
+| Account isolation | One WebView2 named profile per account (UUID). Cookies, storage, cache are never shared. | NOT RUN (T1) |
+| Credentials | No passwords, tokens or cookies are read, stored, logged or sent anywhere. No backend, no network code of our own. | By design (code review) |
+| Sign-in tokens in URLs | Only the host of a page leaves the webview layer (UI, logs). Pasted sign-in links are validated (https + Anthropic hosts) and never logged. | Unit-tested logic (Rust test NOT RUN; UI mock tested) |
+| Dangerous navigation | `file:`, `tauri:`, `ipc:`, `asset:`, `ftp:`, `javascript:` blocked in instances; popups denied; external links go to the default browser. | NOT RUN |
+| Local UI hardening | Strict production CSP; React escapes all instance names; names are length/control-char validated server-side. | CSP NOT RUN |
+| Bypassing site rules | None: no user-agent spoofing, no proxy, no CAPTCHA/MFA handling. Blocked flows are reported, with a browser fallback. | By design |
+| Data removal | Delete = clear browsing data + delete profile (retried) + orphan scan. | NOT RUN (T7) |
+| Local files | `state.json` (names, colours, active id, policy) and `metrics.log` (ids, timings, hosts). No secrets. | By design |
+
+## 3. Prerequisites (Windows 10/11)
+
+- Rust >= 1.92, MSVC toolchain, Visual Studio Build Tools (C++ workload)
+- Node.js >= 22.6 (>= 20 is enough to run the app; the `npm test` script uses `--experimental-strip-types`)
+- WebView2 Runtime, Evergreen, kept up to date (profiles need >= 101)
+
+## 4. Install, run, build
+
 ```powershell
 npm install
-npm run tauri dev                      # dev mode, hot reload for the sidebar
-npm run tauri build -- --no-bundle     # release exe: src-tauri\target\release\ai-hub-poc.exe
+npm run verify                        # contract check + typecheck + unit and contrast tests (no Rust needed)
+npm run test:ui                       # real React app in Chromium vs a mock backend (needs: npx playwright install chromium)
+npm run test:rust                     # unit tests of logic.rs (needs Rust)
+npm run tauri dev                     # development (hot reload for the sidebar)
+npm run tauri build -- --no-bundle    # release exe: src-tauri\target\release\ai-hub-poc.exe
 ```
-Data locations: instance list `%APPDATA%\dev.aihub.poc\accounts.json`;
-WebView2 profiles under `%LOCALAPPDATA%\dev.aihub.poc\EBWebView\`.
 
-## Likely compile adjustments (flagged in code)
-1. `purge_profile()` in main.rs: signature of `AppHandle::remove_profile` is unverified (async? by value?).
-2. `Webview::show()/hide()` are assumed to exist. If not, replace with `set_size(0,0)` parking.
-3. `Webview::close()` / `eval()` / `url()` are standard but untested here.
+`.github/workflows/ci.yml` runs all of this on GitHub (Ubuntu for frontend + UI tests with the real Sass, Windows for
+`cargo test` and the release build). If you have no local Rust, pushing the project is the quickest way to see compile errors.
+No lock files are shipped (generated offline): the first `npm install` / `cargo build` creates them; commit them.
 
-## API stability map
-| API | Status |
-|---|---|
-| `WebviewBuilder::profile_identifier`, `AppHandle::fetch_profile_identifiers/remove_profile` | Added in 2.13.0 (new; not behind `unstable` per release notes, but `WebviewBuilder` itself is) |
-| `Window::add_child`, `WebviewBuilder`, `WindowBuilder`, `Manager::get_webview(s)` | **`unstable`** (multiwebview), desktop only |
-| `on_page_load`, `on_new_window`, async commands, events | stable |
+Locations (expected, confirm with `.\BENCHMARK.ps1 -DiskUsage`):
+settings and `metrics.log` in `%APPDATA%\dev.aihub.poc\`, WebView2 data in `%LOCALAPPDATA%\dev.aihub.poc\EBWebView\`.
 
-Risk: `unstable` may break between minor versions and maintainers have said multiwebview is
-low priority. Pin `tauri = "=2.13.x"` once it works.
+## 5. Using it
 
-## Mandatory tests (fill in)
-| # | Test | Procedure | Result |
+1. Click an instance: claude.ai loads in its own profile. Sign in once; the session persists.
+2. Click another: it appears in the same window. Hidden instances keep their page state (default policy).
+3. Hover/focus an instance for Rename, Colour and Delete. Delete asks for a second click (expires in 4 s).
+4. Collapse the sidebar with the panel button for an icon rail.
+5. Email sign-in: if the emailed link opens in your normal browser, copy it and paste it into the
+   "Paste a claude.ai link" box of the right instance.
+6. Google sign-in may be refused inside a WebView (Google's policy). Do not work around it: use email
+   sign-in or **Browser** (that session is separate from the instance).
+
+## 6. Manual test protocol (Windows)
+
+Run in order; record results in section 8. Mark **FAIL** with the exact observation, never "PASS" from memory.
+
+| # | Test | Procedure | Pass criterion |
 |---|---|---|---|
-| 1 | Isolation | Email-login account A in Claude 1, account B in Claude 2. Switch 10x. Check `claude.ai` shows the right account each time. | NOT RUN |
-| 2 | Persistence | Fully quit (check Task Manager), relaunch, select each instance. | NOT RUN |
-| 3 | Switching | Click between instances; confirm one OS window only; note switch latency. | NOT RUN |
-| 4a | Email sign-in | Use claude.ai email login in an instance. | NOT RUN |
-| 4b | Google sign-in | Click "Continue with Google". Record: works / blocked (`disallowed_useragent`) / popup denied. **Do not work around a block**; use email or "Open in browser". | NOT RUN |
-| 5 | Memory | `.\BENCHMARK.ps1 -Label "..."` at: app idle (no instance selected), 1 session, 2 sessions (keep-alive), 2 sessions (unload-inactive ticked), each after 60 s idle. | NOT RUN |
-| 6 | Multi-webview | Resize/maximize window; sidebar stays fixed, content follows; focus/keyboard/IME sane; no flicker. | NOT RUN |
+| T1 | Isolation | Sign in account A in instance 1, B in instance 2. Switch 10 times. | Each instance always shows its own account; no cross-login. |
+| T2 | Persistence | Quit (check Task Manager for leftovers), relaunch, open each instance. | Still signed in to the same account each; last active instance reopens. |
+| T3 | Switching | Switch repeatedly; check Alt-Tab / taskbar. | Single OS window; `Last switch` shown; no flicker. |
+| T4a | Email sign-in | Sign in with email in a fresh instance (use the paste box if needed). | Reaches the chat inside the instance. |
+| T4b | Google sign-in | "Continue with Google". Record: works / `disallowed_useragent` / popup message. | Any outcome is valid if recorded. Do not bypass. |
+| T5 | Memory | `.\BENCHMARK.ps1 -Label "<scenario>" -SettleSec 60` for: no instance, 1, 2 (keep), 2 (unload immediately), 5. | CSV rows recorded. Compare policies. |
+| T6 | Multi-webview | Resize, maximise, minimise/restore, move between monitors/DPI, collapse sidebar. | Sidebar fixed, content fills the rest, no stale sizes. |
+| T7 | Delete purges | Note `-DiskUsage`, delete a used instance, wait ~10 s, `-DiskUsage` again, then Maintenance > Scan. | Folder gone or reported; Scan finds 0. Re-creating gives a signed-out instance. |
+| T8 | Single instance | Start the exe twice. | Second start focuses the first. |
+| T9 | Link paste | Paste a valid and an invalid link (http, other domain). | Valid navigates inside the instance; invalid shows an error. |
+| T10 | Unload keeps login | Policy "Immediately", switch away and back. | Page reloads, still signed in. |
+| T11 | Failure state | Disconnect the network, refresh. | Error or slow state visible; recovers after reconnect + Refresh. **Record exactly what the sidebar says**: WebView2 may report the original URL for a failed load, in which case the page is wrongly classified as loaded (see limitation 4). |
+| T12 | Deadlock check | Add 5 instances quickly, select each rapidly. | App stays responsive. |
+| T13 | Window size | Resize, close, relaunch. Also hand-edit `state.json` with absurd sizes (e.g. 1, 99999999). | Size restored; absurd values clamped (720x480 min). |
+| T14 | Diagnostics | Maintenance > Copy diagnostics, paste in a text editor. | Report present, no instance names; WebView2 version shown (or `unknown (...)`). |
+| T15 | In-page clipboard | In an instance, use Claude's own Copy button on a reply or code block, then paste elsewhere. | Copy works. If not, see `docs/API-VERIFICATION.md` (`enable_clipboard_access`). |
+| T16 | Downloads | Trigger a file/artifact download from Claude. | Completes with the WebView2 default behaviour; record where the file goes. |
 
-Memory strategies compared by the toggle: **A keep-alive (hidden)** vs **B unload** (close webview;
-cookies persist in the profile on disk, so login survives; cost is a reload on switch).
+## 7. Troubleshooting
 
-## Known limitations
-- Loading/error UI lives in the sidebar: a child webview cannot be overlaid by React.
-- `classify()` states are heuristics (URL based). "claude.ai loaded" is not proof of login.
-- `window.open` popups are denied. If Google/Claude needs a popup flow, it will fail in this POC.
-- Deleting an instance purges its profile only if `remove_profile` works (see above).
-- Windows only. Android is not started.
+| Symptom | Likely cause / action |
+|---|---|
+| Compile error on `remove_profile` / `fetch_profile_identifiers` | Fix **only `src-tauri/src/compat.rs`**: every call goes through its two functions. Both APIs exist in Tauri 2.13.0 (release notes); their exact signatures are unverified, assumed `async` + `[u8; 16]` by analogy with the deprecated `fetch_data_store_identifiers`. JS twins `removeProfile` / `fetchProfileIdentifiers` also exist (they would need a `core:app` permission). |
+| Compile error on `tauri::webview_version()` | Used only by `get_diagnostics`; replace with a literal "unknown". |
+| `icons/icon.ico not found` | `npx tauri icon <png>` to regenerate. |
+| `frontendDist ../dist doesn't exist` | Run `npm run build` once (or use `tauri build`). |
+| Blank sidebar in the release build only | Production CSP in `tauri.conf.json`. Set `"csp": null` to confirm, then relax precisely. |
+| Instance webview never appears | Check `%APPDATA%\dev.aihub.poc\metrics.log` for `restore-failed`; the sidebar shows the error banner. Confirm WebView2 >= 101. |
+| Port 1420 busy | Change it in `vite.config.ts` **and** `tauri.conf.json` (`devUrl`). |
+| Google refuses sign-in | Expected on some setups. Use email sign-in / Browser. |
+| Emailed link logs in the wrong place | It opened in your browser: paste it in the instance's link box instead. |
+| Profile not deleted | Close the instance first; use Maintenance > Scan then Purge. If Scan reports >= 1 on a clean install, do **not** purge and report it (it might be listing a non-account profile). |
+| SmartScreen warning | The exe is unsigned. |
+| `npm test` fails on old Node | Needs Node >= 22.6. |
 
-## Android feasibility (research only)
-- `add_child`/multiwebview is **desktop only**, so Tauri cannot host several webviews on Android.
-- AndroidX WebKit has `ProfileStore`/`Profile` (separate data per profile) but it needs the
-  MULTI_PROFILE feature on the device's WebView and must be set before content loads. Check at runtime.
-- Google blocks OAuth in Android WebView by policy -> expect email login in-app; Google via Custom Tab
-  (which does NOT share the in-app profile).
-- Recommended: native Kotlin shell (one WebView per profile) + the React UI bundled as assets in a
-  sidebar/bottom-bar WebView via `WebViewAssetLoader`. Shared: React UI + account model. Not shared: webview layer.
-- Unverified: Claude working inside such profiles; profile persistence across restarts. Needs a prototype.
+## 8. Results
 
-## Go / no-go (decide after tests)
-GO if: tests 1, 2, 3, 6 pass; email login works; 2-session RAM is acceptable; and you accept pinning an
-`unstable` API. NO-GO fallback: one native window per account (stable `WebviewWindow` + `profile_identifier`), or Electron `session.fromPartition`.
+### Verified in the authoring environment (Linux, no Rust/Windows/network)
+
+| Check | Result | Notes |
+|---|---|---|
+| `node scripts/check-contract.mjs` (15 commands + argument names, mock-backend parity, 2 events, 4 structs, 7 page states, version/identifier/capability/feature consistency) | **PASS** | Also confirmed to **fail** on 6 injected drifts (wrong arg, missing handler, unknown state, mock drift, version mismatch, IPC granted to instances). Text-level check, not a compiler. |
+| `npm test`: frontend unit tests (`format.ts`) + WCAG contrast guard on the real SCSS tokens | **PASS** 10/10 | Contrast guard found a real defect (white avatar glyph 2.84:1 on yellow-green hues); fixed (now >= 4.75:1 for every hue). |
+| `npm run test:ui`: real React app in headless Chromium vs `mock-tauri.ts` (U1-U27: render, select, switch, rename/Escape/error, delete confirm+expiry, add/name reuse, compact rail, link validation, slow state, keyboard, notices, maintenance, backend-down, unload, a11y names, short-height layout, metrics, ticker leak, 20-instance limit + scrolling, long names, HTML-in-name, focus after rename/delete, diagnostics + clipboard refusal, live region) | **PASS** 27/27 | **Not WebView2 and not the real backend**: the mock re-implements the documented command behaviour. SCSS was compiled by a throwaway subset compiler here (real `sass` runs in CI). |
+| Mutation check of the UI suite (9 deliberate regressions) | 8 caught, 1 **not** caught | The Escape/blur guard in `AccountItem` is not provably needed in Chromium (no blur on unmount); kept as defensive code. A CSS cascade-order bug found by screenshot review is now covered by a test (confirmed to fail on the old order). |
+| Config files parse as JSON | **PASS** | `package.json`, `tauri.conf.json`, capability. |
+| Rust bracket-balance sanity check | **PASS** | Not a compile. |
+| PowerShell delimiter-balance check | **PASS** | Not an execution. |
+
+### Not verified (must be run on Windows)
+
+| Check | Result |
+|---|---|
+| `cargo build` / Tauri compile (incl. unstable API usage, `remove_profile` signature) | **NOT RUN** |
+| `cargo test` (logic.rs unit tests) | **NOT RUN** |
+| `npm install`, `vite build`, SCSS compilation | **NOT RUN** |
+| `BENCHMARK.ps1` execution (all modes) | **NOT RUN** |
+| T1 Isolation | **NOT RUN** |
+| T2 Persistence | **NOT RUN** |
+| T3 Switching | **NOT RUN** |
+| T4a Email sign-in | **NOT RUN** |
+| T4b Google sign-in | **NOT RUN** |
+| T5 Memory (1/2/5 sessions, policies) | **NOT RUN** |
+| T6 Multi-webview layout | **NOT RUN** |
+| T7 Delete purges profile | **NOT RUN** |
+| T8 Single instance | **NOT RUN** |
+| T9 Link paste | **NOT RUN** |
+| T10 Unload keeps login | **NOT RUN** |
+| T11 Failure state | **NOT RUN** |
+| T12 Rapid switching / deadlock | **NOT RUN** |
+| T13 Window size persistence | **NOT RUN** |
+| T14 Diagnostics report | **NOT RUN** |
+| T15 In-page Copy button | **NOT RUN** |
+| T16 Downloads | **NOT RUN** |
+
+## 9. Known limitations and open risks
+
+1. **Never compiled.** Expect a few compile errors; the riskiest spots are `remove_profile` / `fetch_profile_identifiers`
+   (async + by-value `[u8;16]` inferred by analogy) and closure types for `on_new_window` / `on_navigation`.
+2. **`unstable` multiwebview.** Can break on any Tauri minor release; pin the exact version once it works
+   (`tauri = "=2.13.x"`). Desktop only.
+3. **Status text lives in the sidebar**: a child webview cannot be overlaid by React, so errors cannot appear over the Claude page.
+4. **Classification is heuristic** (host/path based). "claude.ai loaded" is not proof of being signed in, and a *failed* navigation could be classified as loaded if WebView2 reports the original URL instead of an error page (the page-load event has no success flag). T11 will show which it is; a fix would need an injected in-page probe or another signal.
+5. **Popups unsupported.** A sign-in flow that needs `window.open` will fail with a visible message.
+6. **Unloading loses an in-progress streamed answer** from view (the conversation stays on claude.ai).
+7. **No cross-webview keyboard shortcuts** (focus is inside the page; global shortcuts need another plugin).
+8. **Orphan detection** assumes `fetch_profile_identifiers` lists only profiles created via `profile_identifier`; untested.
+9. Window position and maximised state are not persisted (size is); no code signing; no installer (`bundle.active=false`).
+10. Possible terms-of-service considerations of using several accounts are the user's responsibility; nothing here evades limits.
+
+## 10. Android feasibility (research only, nothing built)
+
+- Tauri multiwebview (`add_child`) is **desktop only**: Tauri cannot host several webviews in one Android window.
+- AndroidX WebKit offers `Profile` / `ProfileStore` (separate cookies/storage per profile), but it requires the
+  `MULTI_PROFILE` feature on the device's WebView (runtime check) and must be applied before content loads.
+- Google blocks OAuth inside Android WebView by policy: plan on email sign-in in-app; Google via Custom Tab does **not** share the in-app profile.
+- Unverified: whether claude.ai works fully in such profiles; whether profiles survive restarts on all devices. Needs a prototype.
+- **Recommended Android design:** a native Kotlin app (Activity) with one WebView per profile, the React UI bundled as local
+  assets and served by `WebViewAssetLoader` in a separate bottom-bar/drawer WebView, talking to Kotlin through
+  `addJavascriptInterface` (same `api.ts` surface behind an adapter). Reused: React UI, account model, `logic` rules (re-implemented in Kotlin). Not reused: the webview layer.
+
+## 11. Recommended final architecture and go/no-go
+
+- **Windows:** this design (single window, multiwebview, WebView2 profiles), once T1-T3, T6 pass. Fallback if multiwebview proves unstable:
+  one stable `WebviewWindow` per instance (same `profile_identifier`) managed by the same sidebar, or Electron with `session.fromPartition`.
+- **Shared core:** `state.json` schema, command surface (`api.ts`), UI components.
+- **Decision: NO-GO / GO is undecided.** It cannot be decided without the Windows runs above.
+  **GO** if: it compiles; T1, T2, T3, T6, T7 pass; email sign-in works (T4a); 2-session RAM is acceptable (T5); and you accept pinning an `unstable` API.
+  **NO-GO for the single-window design** if T1 or T2 fail (profiles not isolated/persistent) or T6/T12 show instability; switch to the fallback above.
+
+## 12. Changelog v0.0.1 -> v0.0.2
+
+Backend: modular `logic.rs` with unit tests; atomic persisted state with corruption backup and legacy migration; per-account colour;
+unload policy + background janitor; lock discipline (`ops` / `inner`) and serialised webview commands; robust parking of all other
+instances on switch; focus handling; creation-failure state; `reload`/`navigate` via real `Webview` APIs (no JS eval);
+Home and paste-link-into-instance commands; popup handling + notices; navigation scheme policy; host-only privacy redaction;
+`clear_all_browsing_data` + retrying `remove_profile` on delete; orphan scan/purge; single-instance plugin; compact sidebar width;
+switch/load metrics log; strict production CSP; minimum window size; ScaleFactorChanged handling.
+Frontend: split into hook + components; inline rename with Escape handling; colour picker cycle; delete confirmation with timeout;
+keyboard list navigation; status derivation (slow); compact rail with error indicator; maintenance panel; accessible labels; reduced-motion support;
+modular SCSS. Tooling: contract checker, unit tests, rewritten `BENCHMARK.ps1`, `.gitignore`.
+
+### Later in v0.0.2 (frontend hardening)
+Fixed by testing: CSS cascade order (responsive rules), avatar contrast, a leaked 1 s ticker after deleting a loading instance.
+UI test harness (Playwright + mock backend), contrast guard, cascade fix (responsive rules moved to a last partial),
+avatar contrast fix (L30), numbered avatar glyphs ("Claude 3" shows "3"), shorter labels/placeholder, React 19 target,
+CI workflow, Vite tweaks (ignore `src-tauri`, `chrome110` target), security model section.
+Added afterwards: `compat.rs` adapter (single fix point for unverified APIs), window-size persistence (+ Rust unit test, NOT RUN), `get_diagnostics`,
+focus management and live region (each proven by a failing mutation), project-level consistency checks (versions, identifier, capability scope, features, CSP).
+Docs pass: `WebviewBuilder` / `NewWindowResponse` signatures verified against docs.rs 2.13.0; added `docs/API-VERIFICATION.md`, tests T15 (in-page Copy) and T16 (downloads).

@@ -1,0 +1,14 @@
+@use "tokens" as *;
+
+// Loaded LAST on purpose: these overrides share specificity with the component rules, so they only
+// win by coming later in the cascade (tests/ui asserts the result at a short window height).
+@media (max-height: 560px) {
+  .sidebar > footer {
+    max-height: 45%;
+  }
+
+  .metrics,
+  .maintenance .hint {
+    display: none;
+  }
+}

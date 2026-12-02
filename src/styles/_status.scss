@@ -1,0 +1,189 @@
+@use "tokens" as *;
+
+.status {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  .current {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .tools {
+    display: flex;
+    gap: 6px;
+
+    button {
+      flex: 1;
+      padding: 5px 4px;
+      font-size: 12px;
+    }
+  }
+
+  .link {
+    display: flex;
+    gap: 4px;
+  }
+}
+
+.pill {
+  align-self: flex-start;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid $line-strong;
+  font-size: 11px;
+  color: $muted;
+
+  &.tone-ok {
+    color: $ok;
+    border-color: rgba($ok, 0.4);
+  }
+
+  &.tone-warn {
+    color: $warn;
+    border-color: rgba($warn, 0.4);
+  }
+
+  &.tone-bad {
+    color: $bad;
+    border-color: rgba($bad, 0.4);
+  }
+
+  &.tone-busy {
+    color: $accent;
+    border-color: rgba($accent, 0.4);
+  }
+}
+
+.banner {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 0;
+  padding: 7px 8px;
+  border-radius: $radius-sm;
+  font-size: 12px;
+  line-height: 1.35;
+  user-select: text;
+
+  &.bad {
+    color: $bad;
+    background: rgba($bad, 0.09);
+    border: 1px solid rgba($bad, 0.35);
+  }
+
+  &.info {
+    color: $text;
+    background: rgba($accent, 0.1);
+    border: 1px solid rgba($accent, 0.35);
+  }
+
+  .icon {
+    flex: none;
+    min-width: 22px;
+    min-height: 22px;
+    padding: 2px;
+  }
+}
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin: 0;
+
+  div {
+    padding: 6px 7px;
+    background: $bg;
+    border: 1px solid $line;
+    border-radius: $radius-sm;
+  }
+
+  dt {
+    color: $muted;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+  }
+
+  dd {
+    margin: 1px 0 0;
+    font-variant-numeric: tabular-nums;
+    font-size: 12px;
+  }
+}
+
+.maintenance {
+  border-top: 1px solid $line;
+  padding-top: 8px;
+
+  summary {
+    cursor: pointer;
+    color: $muted;
+    font-size: 12px;
+    list-style-position: inside;
+
+    &:hover {
+      color: $text;
+    }
+  }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-top: 8px;
+
+    > span {
+      color: $muted;
+      font-size: 11px;
+    }
+  }
+
+  .tools {
+    display: flex;
+    gap: 6px;
+
+    button {
+      flex: 1;
+    }
+  }
+
+  textarea {
+    width: 100%;
+    padding: 6px 8px;
+    background: $bg;
+    border: 1px solid $line-strong;
+    border-radius: $radius-sm;
+    color: $text;
+    font: 11px/1.4 "Cascadia Mono", Consolas, monospace;
+    resize: vertical;
+    user-select: text;
+  }
+}
+
+.quick {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+
+  .alert {
+    width: 28px;
+    height: 28px;
+    font-weight: 700;
+    border-radius: 50%;
+
+    &.bad {
+      color: $bad;
+      border-color: rgba($bad, 0.6);
+    }
+
+    &.info {
+      color: $accent;
+      border-color: rgba($accent, 0.6);
+    }
+  }
+}

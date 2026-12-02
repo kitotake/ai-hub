@@ -1,32 +1,75 @@
 import { invoke } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
+/** Mirrors `Account` in src-tauri/src/main.rs. */
 export interface Account {
   id: string;
   name: string;
+  hue: number;
+  used: boolean;
 }
 
-export interface Snapshot {
-  accounts: Account[];
-  active: string | null;
-  unload_inactive: boolean;
-  notice: string | null;
-}
+/** `loading`/`error`/`ready`/`login`/`google`/`other`/`unloaded` come from Rust, `idle` is UI-only. */
+export type PageStateName =
+  | "idle"
+  | "loading"
+  | "ready"
+  | "login"
+  | "google"
+  | "other"
+  | "error"
+  | "unloaded";
 
-export type PageStateName = "loading" | "slow" | "ready" | "login" | "google" | "other" | "error";
-
+/** Mirrors `PageState` in main.rs. `host` is the only part of the URL ever shared with the UI. */
 export interface PageState {
   id: string;
   state: PageStateName;
-  url: string;
+  host: string;
+  load_ms: number | null;
 }
 
+/** Mirrors `Snapshot` in main.rs. */
+export interface Snapshot {
+  accounts: Account[];
+  active: string | null;
+  /** -1 keep alive, 0 unload immediately, n > 0 unload after n seconds. */
+  unload_after_secs: number;
+  compact: boolean;
+  sidebar_width: number;
+  pages: Record<string, PageState>;
+  last_switch_ms: number | null;
+  loaded: string[];
+  notice: string | null;
+  created: string | null;
+}
+
+export interface Notice {
+  id: string;
+  text: string;
+}
+
+// Every command below must exist in `generate_handler!` with the same argument names
+// (camelCase here, snake_case in Rust). `npm run check:contract` verifies that.
 export const api = {
   state: () => invoke<Snapshot>("get_state"),
   create: (name: string) => invoke<Snapshot>("create_account", { name }),
   rename: (id: string, name: string) => invoke<Snapshot>("rename_account", { id, name }),
-  remove: (id: string) => invoke<Snapshot>("delete_account", { id }),
+  setColor: (id: string, hue: number) => invoke<Snapshot>("set_account_color", { id, hue }),
   select: (id: string) => invoke<Snapshot>("select_account", { id }),
   reload: (id: string) => invoke<Snapshot>("reload_account", { id }),
+  home: (id: string) => invoke<Snapshot>("home_account", { id }),
+  navigate: (id: string, url: string) => invoke<Snapshot>("navigate_account", { id, url }),
   openExternal: (id: string) => invoke<Snapshot>("open_external", { id }),
-  setUnload: (on: boolean) => invoke<Snapshot>("set_unload_inactive", { on }),
+  setUnloadPolicy: (secs: number) => invoke<Snapshot>("set_unload_policy", { secs }),
+  setCompact: (compact: boolean) => invoke<Snapshot>("set_compact", { compact }),
+  remove: (id: string) => invoke<Snapshot>("delete_account", { id }),
+  scanOrphans: () => invoke<string[]>("scan_orphans"),
+  purgeOrphans: () => invoke<Snapshot>("purge_orphans"),
+  diagnostics: () => invoke<string>("get_diagnostics"),
 };
+
+export const onPageState = (cb: (p: PageState) => void): Promise<UnlistenFn> =>
+  listen<PageState>("page-state", (e) => cb(e.payload));
+
+export const onNotice = (cb: (n: Notice) => void): Promise<UnlistenFn> =>
+  listen<Notice>("notice", (e) => cb(e.payload));

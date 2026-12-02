@@ -1,0 +1,25 @@
+// Design tokens. Runtime values live in CSS custom properties (see :root in main.scss).
+$bg: #000000;
+$surface: #0b0b10;
+$surface-2: #12121a;
+$line: #1e1e29;
+$line-strong: #2b2b3a;
+$text: #ececf3;
+$muted: #8b8b9d;
+$accent: #7c6aff;
+$ok: #4cd79a;
+$warn: #f2b84b;
+$bad: #ff6b6b;
+
+$radius: 10px;
+$radius-sm: 7px;
+$ease: cubic-bezier(0.2, 0, 0, 1);
+$fast: 120ms;
+
+$font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+
+// Account colour from the per-element --hue custom property. Built as a plain string so Sass
+// never tries to evaluate hsl() with a var() argument.
+@function hue($saturation, $lightness) {
+  @return unquote("hsl(var(--hue, 250) #{$saturation} #{$lightness})");
+}

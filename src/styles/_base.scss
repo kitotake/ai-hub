@@ -1,0 +1,159 @@
+@use "tokens" as *;
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: $bg;
+  color: $text;
+  font: 13px/1.4 $font;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  overflow: hidden;
+}
+
+input,
+select,
+button {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 5px 9px;
+  background: transparent;
+  border: 1px solid $line-strong;
+  border-radius: $radius-sm;
+  cursor: pointer;
+  transition: border-color $fast $ease, background-color $fast $ease, color $fast $ease;
+
+  &:hover:not(:disabled) {
+    border-color: $accent;
+    background: rgba($accent, 0.08);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  &.icon {
+    padding: 5px;
+    min-width: 28px;
+    min-height: 28px;
+    border-color: transparent;
+    color: $muted;
+
+    &:hover:not(:disabled) {
+      color: $text;
+      border-color: $line-strong;
+      background: $surface-2;
+    }
+  }
+
+  &.danger {
+    color: $bad;
+    border-color: rgba($bad, 0.5);
+
+    &:hover:not(:disabled) {
+      border-color: $bad;
+      background: rgba($bad, 0.1);
+    }
+  }
+}
+
+:focus-visible {
+  outline: 2px solid $accent;
+  outline-offset: 1px;
+}
+
+input,
+select {
+  width: 100%;
+  min-width: 0;
+  padding: 6px 8px;
+  background: $bg;
+  border: 1px solid $line-strong;
+  border-radius: $radius-sm;
+  user-select: text;
+
+  &:focus {
+    border-color: $accent;
+    outline: none;
+  }
+
+  &::placeholder {
+    color: $muted;
+  }
+}
+
+select {
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, $muted 50%), linear-gradient(135deg, $muted 50%, transparent 50%);
+  background-position: calc(100% - 14px) 55%, calc(100% - 9px) 55%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+  padding-right: 26px;
+}
+
+.hint,
+.empty {
+  margin: 4px 0;
+  color: $muted;
+  font-size: 12px;
+}
+
+.empty {
+  padding: 8px 14px;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: $line-strong transparent;
+}
+
+.boot {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  background: $surface;
+}
+
+.spinner {
+  width: 18px;
+  height: 18px;
+  border: 2px solid $line-strong;
+  border-top-color: $accent;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

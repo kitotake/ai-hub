@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "AI Hub POC",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "identifier": "dev.aihub.poc",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -11,7 +11,10 @@
   },
   "app": {
     "windows": [],
-    "security": { "csp": null }
+    "security": {
+      "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; style-src 'self' 'unsafe-inline'; img-src 'self' data:",
+      "devCsp": null
+    }
   },
   "bundle": {
     "active": false,

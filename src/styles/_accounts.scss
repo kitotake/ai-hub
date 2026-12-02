@@ -1,0 +1,176 @@
+@use "tokens" as *;
+
+.accounts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.account {
+  position: relative;
+  padding: 3px;
+  border: 1px solid transparent;
+  border-radius: $radius;
+  transition: background-color $fast $ease, border-color $fast $ease;
+
+  &:hover {
+    background: $surface-2;
+  }
+
+  &.active {
+    background: $surface-2;
+    border-color: rgba($accent, 0.55);
+    box-shadow: inset 3px 0 0 hue(60%, 55%);
+  }
+
+  .pick {
+    display: flex;
+    justify-content: flex-start;
+    gap: 10px;
+    width: 100%;
+    padding: 4px 6px;
+    border: 0;
+    background: transparent;
+    text-align: left;
+
+    &:hover:not(:disabled) {
+      background: transparent;
+    }
+  }
+
+  .text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 500;
+  }
+
+  .sub {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 11px;
+    color: $muted;
+
+    &.tone-ok {
+      color: $ok;
+    }
+
+    &.tone-warn {
+      color: $warn;
+    }
+
+    &.tone-bad {
+      color: $bad;
+    }
+  }
+
+  .rename {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 2px 6px;
+  }
+
+  .row-actions {
+    display: flex;
+    gap: 2px;
+    padding: 0 4px 3px 52px;
+    opacity: 0;
+    max-height: 0;
+    overflow: hidden;
+    transition: opacity $fast $ease, max-height $fast $ease;
+
+    button {
+      font-size: 11px;
+    }
+  }
+
+  &:hover .row-actions,
+  &:focus-within .row-actions,
+  &.active .row-actions {
+    opacity: 1;
+    max-height: 36px;
+  }
+
+  &.busy .avatar {
+    animation: pulse 0.9s ease-in-out infinite;
+  }
+
+  &.compact {
+    display: flex;
+    justify-content: center;
+
+    .pick {
+      justify-content: center;
+      padding: 2px;
+      width: auto;
+    }
+  }
+}
+
+.avatar {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  // L30 keeps a white glyph at >= 4.5:1 for every hue (enforced by tests/contrast.test.mjs).
+  background: hue(55%, 30%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.badge {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: $muted;
+  border: 2px solid $surface;
+  box-sizing: border-box;
+
+  &.tone-ok {
+    background: $ok;
+  }
+
+  &.tone-warn {
+    background: $warn;
+  }
+
+  &.tone-bad {
+    background: $bad;
+  }
+
+  &.tone-busy {
+    background: $accent;
+    animation: pulse 0.9s ease-in-out infinite;
+  }
+
+  // Not loaded: hollow ring, so "has a live view" is visible at a glance.
+  &.tone-idle:not(.live) {
+    background: transparent;
+    border-color: $muted;
+  }
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.35;
+  }
+}

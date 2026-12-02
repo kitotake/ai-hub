@@ -1,0 +1,39 @@
+# Gives compile feedback without a local Rust setup: push the project to GitHub and read the run.
+name: ci
+on:
+  push:
+  pull_request:
+
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npm run verify          # contract check + tsc (real @types) + unit/contrast tests
+      - run: npm run build           # vite build with the real Sass compiler
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:ui         # real React app in Chromium against the mock backend
+
+  windows:
+    runs-on: windows-latest          # WebView2 runtime is preinstalled on this image
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm install
+      - run: npm run build           # frontendDist must exist before the Rust crate compiles
+      - run: cargo test --manifest-path src-tauri/Cargo.toml
+      - run: npm run tauri build -- --no-bundle
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ai-hub-poc-exe
+          path: src-tauri/target/release/ai-hub-poc.exe
