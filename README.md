@@ -1,4 +1,4 @@
-# AI Hub POC (Windows) - v0.0.2
+# AI Hub (Windows) - v0.0.2
 
 One native window, one React sidebar, and one **child WebView2 per Claude instance**, each in its own
 WebView2 **named profile** (`profile_identifier`). Official `claude.ai` website only: no API, no iframe,
@@ -89,7 +89,7 @@ npm run verify                        # contract check + typecheck + unit and co
 npm run test:ui                       # real React app in Chromium vs a mock backend (needs: npx playwright install chromium)
 npm run test:rust                     # unit tests of logic.rs (needs Rust)
 npm run tauri dev                     # development (hot reload for the sidebar)
-npm run tauri build -- --no-bundle    # release exe: src-tauri\target\release\ai-hub-poc.exe
+npm run tauri build -- --no-bundle    # release exe: src-tauri\target\release\ai-hub.exe
 ```
 
 `.github/workflows/ci.yml` runs all of this on GitHub (Ubuntu for frontend + UI tests with the real Sass, Windows for
@@ -97,7 +97,7 @@ npm run tauri build -- --no-bundle    # release exe: src-tauri\target\release\ai
 No lock files are shipped (generated offline): the first `npm install` / `cargo build` creates them; commit them.
 
 Locations (expected, confirm with `.\BENCHMARK.ps1 -DiskUsage`):
-settings and `metrics.log` in `%APPDATA%\dev.aihub.poc\`, WebView2 data in `%LOCALAPPDATA%\dev.aihub.poc\EBWebView\`.
+settings and `metrics.log` in `%APPDATA%\dev.aihub\`, WebView2 data in `%LOCALAPPDATA%\dev.aihub\EBWebView\`.
 
 ## 5. Using it
 
@@ -143,7 +143,7 @@ Run in order; record results in section 8. Mark **FAIL** with the exact observat
 | `icons/icon.ico not found` | `npx tauri icon <png>` to regenerate. |
 | `frontendDist ../dist doesn't exist` | Run `npm run build` once (or use `tauri build`). |
 | Blank sidebar in the release build only | Production CSP in `tauri.conf.json`. Set `"csp": null` to confirm, then relax precisely. |
-| Instance webview never appears | Check `%APPDATA%\dev.aihub.poc\metrics.log` for `restore-failed`; the sidebar shows the error banner. Confirm WebView2 >= 101. |
+| Instance webview never appears | Check `%APPDATA%\dev.aihub\metrics.log` for `restore-failed`; the sidebar shows the error banner. Confirm WebView2 >= 101. |
 | Port 1420 busy | Change it in `vite.config.ts` **and** `tauri.conf.json` (`devUrl`). |
 | Google refuses sign-in | Expected on some setups. Use email sign-in / Browser. |
 | Emailed link logs in the wrong place | It opened in your browser: paste it in the instance's link box instead. |

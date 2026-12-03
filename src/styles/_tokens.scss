@@ -1,3 +1,5 @@
+@use "sass:string";
+
 // Design tokens. Runtime values live in CSS custom properties (see :root in main.scss).
 $bg: #000000;
 $surface: #0b0b10;
@@ -21,5 +23,5 @@ $font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-seri
 // Account colour from the per-element --hue custom property. Built as a plain string so Sass
 // never tries to evaluate hsl() with a var() argument.
 @function hue($saturation, $lightness) {
-  @return unquote("hsl(var(--hue, 250) #{$saturation} #{$lightness})");
+  @return string.unquote("hsl(var(--hue, 250) #{$saturation} #{$lightness})");
 }

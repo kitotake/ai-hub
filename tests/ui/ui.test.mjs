@@ -411,7 +411,7 @@ test("U25 diagnostics: report is shown, and clipboard refusal is reported, not s
     await page.getByRole("button", { name: "Copy diagnostics" }).click();
     const report = page.getByLabel("Diagnostics report");
     await report.waitFor();
-    assert.match(await report.inputValue(), /AI Hub POC diagnostics/);
+    assert.match(await report.inputValue(), /AI Hub diagnostics/);
     await page.locator(".banner.info", { hasText: "Copy failed" }).waitFor();
     // and success path
     await page.evaluate(() => { window.__copied = null; Object.defineProperty(navigator, "clipboard", { value: { writeText: (t) => { window.__copied = t; return Promise.resolve(); } }, configurable: true }); });

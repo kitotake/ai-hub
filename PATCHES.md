@@ -68,7 +68,7 @@ appliquer via `gate.accept` — les événements arrivés entre-temps ne sont pl
 **L5** : garder `maxLength={40}` (confort) ; le Rust fait foi.
 
 ## Triviaux
-- **L1** `_tokens.scss:23-25` : `@use "sass:string";` en tête puis `unquote(...)` → `string.unquote(...)`.
+- **L1** `_tokens.scss:23-25` : `@use "sass:string";` en tête puis `string.unquote(...)` → `string.string.unquote(...)`.
 - **L2** : supprimer `src/styles.scss`.
 - **L3** : README — lockfiles présents, SCSS compilé (Dart Sass 1.108.2), ajouter les résultats d'audit.
 - **L14** : `const NOT_LOADED: &str = "This instance is not loaded. Select it first.";` + `DEFAULT_WINDOW` réutilisé.

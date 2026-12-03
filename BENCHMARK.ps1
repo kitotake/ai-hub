@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Measurements for the AI Hub POC (Test 5 and latency evidence). Windows PowerShell 5.1 or PowerShell 7.
+  Measurements for the AI Hub (Test 5 and latency evidence). Windows PowerShell 5.1 or PowerShell 7.
 
 .DESCRIPTION
   Memory/CPU snapshot (default): finds the app process, walks its WebView2 process tree
@@ -21,8 +21,8 @@
 [CmdletBinding()]
 param(
     [string]$Label = "snapshot",
-    [string]$ProcessName = "ai-hub-poc",
-    [string]$Identifier = "dev.aihub.poc",
+    [string]$ProcessName = "ai-hub",
+    [string]$Identifier = "dev.aihub",
     [ValidateRange(2, 60)][int]$Samples = 5,
     [ValidateRange(1, 30)][int]$IntervalSec = 2,
     [ValidateRange(0, 3600)][int]$SettleSec = 0,

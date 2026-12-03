@@ -20,7 +20,7 @@ export function Sidebar({ hub, snap }: Props) {
         <span className="logo" aria-hidden="true" />
         {!compact && (
           <h1>
-            AI Hub <small>POC</small>
+            AI Hub 
           </h1>
         )}
         <button

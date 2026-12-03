@@ -124,7 +124,7 @@ async function handle(cmd: string, a: Record<string, any>): Promise<unknown> {
     }
     case "scan_orphans": return [...st.orphans];
     case "purge_orphans": { const n = st.orphans.length; st.orphans = []; return snapshot(`Purged ${n} orphaned profile(s).`); }
-    case "get_diagnostics": return "AI Hub POC diagnostics\nversion: mock\ninstances: " + st.accounts.length;
+    case "get_diagnostics": return "AI Hub diagnostics\nversion: mock\ninstances: " + st.accounts.length;
     default: throw `Command ${cmd} not found`;
   }
 }

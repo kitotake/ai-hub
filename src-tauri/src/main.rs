@@ -1,4 +1,4 @@
-// AI Hub POC - one native window, one local React sidebar webview ("ui"), and one child
+// AI Hub - one native window, one local React sidebar webview ("ui"), and one child
 // webview per Claude instance, each in its own WebView2 named profile.
 //
 // Needs Tauri >= 2.13 (profile_identifier) with the `unstable` feature (multiwebview).
@@ -821,7 +821,7 @@ async fn get_diagnostics(app: AppHandle) -> Result<String, String> {
         .map(|s| format!("{:.0}x{:.0}", s.w, s.h))
         .unwrap_or_else(|| "none".to_string());
     let mut lines = vec![
-        "AI Hub POC diagnostics".to_string(),
+        "AI Hub diagnostics".to_string(),
         format!("version: {}", env!("CARGO_PKG_VERSION")),
         format!("os: {} {}", std::env::consts::OS, std::env::consts::ARCH),
         format!("webview runtime: {webview}"),
@@ -908,7 +908,7 @@ fn main() {
             app.manage(store);
 
             let win = WindowBuilder::new(app, "main")
-                .title("AI Hub - POC")
+                .title("AI Hub by kitotake")
                 .inner_size(win_w, win_h)
                 .min_inner_size(MIN_WINDOW.0, MIN_WINDOW.1)
                 .build()?;
@@ -955,5 +955,5 @@ fn main() {
             get_diagnostics
         ])
         .run(tauri::generate_context!())
-        .expect("error while running AI Hub POC");
+        .expect("error while running AI Hub");
 }

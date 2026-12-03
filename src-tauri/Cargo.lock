@@ -18,15 +18,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "ai-hub-logic"
-version = "0.0.2"
-dependencies = [
- "url",
- "uuid",
-]
-
-[[package]]
-name = "ai-hub-poc"
+name = "ai-hub"
 version = "0.0.2"
 dependencies = [
  "ai-hub-logic",
@@ -37,6 +29,14 @@ dependencies = [
  "tauri-plugin-opener",
  "tauri-plugin-single-instance",
  "tokio",
+ "uuid",
+]
+
+[[package]]
+name = "ai-hub-logic"
+version = "0.0.2"
+dependencies = [
+ "url",
  "uuid",
 ]
 

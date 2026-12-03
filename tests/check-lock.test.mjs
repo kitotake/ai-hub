@@ -4,7 +4,7 @@ import { checkLock } from "../scripts/check-lock.mjs";
 
 const toml = `
 [package]
-name = "ai-hub-poc"
+name = "ai-hub"
 version = "0.0.2"
 
 [build-dependencies]
@@ -18,7 +18,7 @@ serde.workspace = true
 
 const goodLock = `
 [[package]]
-name = "ai-hub-poc"
+name = "ai-hub"
 version = "0.0.2"
 
 [[package]]
@@ -44,7 +44,7 @@ test("lock cohérent -> aucune erreur", () => {
 
 test("lock périmé (version + dépendance manquante) est détecté", () => {
   const stale = goodLock
-    .replace('name = "ai-hub-poc"\nversion = "0.0.2"', 'name = "ai-hub-poc"\nversion = "0.0.1"')
+    .replace('name = "ai-hub"\nversion = "0.0.2"', 'name = "ai-hub"\nversion = "0.0.1"')
     .replace('[[package]]\nname = "tauri-plugin-single-instance"\nversion = "2.3.0"\n', "");
   const errs = checkLock(toml, stale);
   assert.equal(errs.length, 2);
