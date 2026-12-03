@@ -30,7 +30,7 @@ Status legend:
 
 - `enable_clipboard_access()` (Windows/Linux): **off** in our builder on purpose. Enabling it would let pages read the clipboard without a prompt.
   If Claude's own "Copy" buttons fail inside an instance (test T15), that is the knob to evaluate.
-- `on_download(..)`: not set, so downloads use the WebView2 default behaviour (test T16).
+- `on_download(..)`: **DOC** — `DownloadEvent::Finished` reports success and an optional path. The app preserves the default destination and shows the filename (not the full path) in the sidebar notice.
 - `background_throttling(..)`: unsupported on Windows; a hidden instance is still throttled by Chromium's visibility rules.
 - `browser_accelerator_keys` defaults to `true` (F5, Ctrl+R, Ctrl+P, Ctrl+F stay available in instances).
 - `user_agent(..)` exists and is deliberately **not** used (no spoofing).

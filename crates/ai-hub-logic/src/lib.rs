@@ -1,10 +1,12 @@
 //! Logique pure d'AI Hub, volontairement sans dépendance à Tauri (audit E4) :
 //! `cargo test` n'a pas à lier tao/wry, donc pas de plantage 0xc0000139 sous Windows.
 
+pub mod migrate;
 pub mod names;
 pub mod persist;
 pub mod policy;
 
+pub use migrate::{migrate_legacy_data, MigrationReport};
 pub use names::clean_name;
 pub use persist::{read_state, report_startup_error, ReadOutcome, StateWriter};
 pub use policy::{

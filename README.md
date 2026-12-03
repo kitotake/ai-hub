@@ -4,10 +4,9 @@ One native window, one React sidebar, and one **child WebView2 per Claude instan
 WebView2 **named profile** (`profile_identifier`). Official `claude.ai` website only: no API, no iframe,
 no credential storage, no automated login, no user-agent spoofing.
 
-> **Honest status.** The Rust backend has never been compiled and nothing has run on Windows/WebView2:
-> the authoring environment had no Rust toolchain, no Windows, no network. Everything that touches the
-> real runtime is **NOT RUN** (see the table below). Do not treat this as proven until you run the
-> manual tests on your machine.
+> **Honest status.** Rust compilation/tests and the UI suite have been run on Windows. The UI tests use
+> a mock backend; real Claude/WebView2 sign-in, session restoration and download behavior still need
+> manual verification.
 
 ## 1. What it does
 
@@ -16,7 +15,7 @@ no credential storage, no automated login, no user-agent spoofing.
 | Window | One native window. Fixed-width React sidebar (260 px, or a 68 px icon rail) + one content webview per instance. Layout follows resize, minimise and DPI change. |
 | Instances | Create, rename (inline), recolour, delete (two-step confirm). Max 20. Names are validated (trimmed, 40 chars). Colours are chosen to stay distinct. |
 | Isolation | Every instance = its own WebView2 profile, id = the account UUID. Remote pages get **no Tauri IPC** (the capability only targets the local `ui` webview). |
-| Persistence | `state.json` (atomic write; a corrupt file is copied to `state.json.corrupt-<ts>`; v1 `accounts.json` is migrated). Last active instance is reopened at start. |
+| Persistence | `state.json` (serialized atomic writes, `.bak` backup, corrupt-file copy, and v1 `accounts.json` migration). An unreadable file stops startup instead of silently creating accounts. |
 | Switching | Other instances are hidden (`hide`) or closed depending on the unload policy; focus goes to the page so you can type immediately. Concurrent switches are serialised. |
 | Memory policy | Keep hidden (default) / unload after 5 min / after 15 min / immediately. Login survives unloading because it lives in the profile on disk. |
 | Status | Loading indicator, "slow" after 20 s, sign-in/Google/other/error states, last switch time, page load time, live view count. |
@@ -30,20 +29,38 @@ no credential storage, no automated login, no user-agent spoofing.
 | Support | Maintenance > **Copy diagnostics**: versions, WebView2 runtime, settings, per-instance state and the last log lines. Instance names are omitted; falls back to a selectable text box if the clipboard is refused. |
 | Accessibility | Focus returns to the instance after rename, never falls on `<body>` after delete, status area is a polite live region, all controls are named, text contrast >= 4.5:1 (tested). |
 
-Not in scope for this POC: themes, animations beyond status feedback, settings screens, favourites, history,
+Not included in this version: themes, animations beyond status feedback, settings screens, favourites, history,
 keyboard shortcuts across webviews, window-position persistence, Android.
+
+### Session recovery and application identity
+
+Do not change `identifier` in `src-tauri/tauri.conf.json`: it determines where the account list and
+WebView2 sessions are stored. `npm run verify` checks it against `scripts/identity.json`.
+The current pin migrates data from the previous `dev.aihub.poc` identifier into `dev.aihub` at
+startup, without deleting the old folders or overwriting destination data. If a destination already
+contains state or WebView2 profiles, that copy is skipped, a sidebar warning is shown, and profile
+purging is disabled to protect untracked sessions. Other migration errors are logged to
+`startup-error.log` and stop startup.
+
+If `state.json` is corrupt, the original is preserved as `state.json.corrupt-<timestamp>`; if valid,
+the previous state is backed up as `state.json.bak`. Recovered state is marked degraded and profile
+purging stays disabled until an intact state file is restored from the backup. Do not use
+Maintenance > Purge while recovering sessions.
 
 ## 2. Architecture
 
 ```
 src-tauri/src/main.rs   window + webviews, state, commands, janitor (unload policy)
 src-tauri/src/logic.rs  pure helpers + Rust unit tests (classify, link validation, names, hues, window clamp)
+crates/ai-hub-logic/   pure policy, reliable state I/O, and legacy profile migration
 src-tauri/src/compat.rs the ONLY place that calls the profile-management APIs whose signatures are unverified
 src/api.ts              typed invoke/listen layer (mirrors Rust structs)
 src/hooks/useHub.ts     all UI state and actions
 src/components/*        Sidebar, AccountList/Item, StatusPanel, Maintenance, Icon
 src/styles/*.scss       tokens, base, sidebar, accounts, status, responsive (last on purpose), OLED dark
 scripts/check-contract.mjs   static Rust<->TS contract check
+scripts/check-identity.mjs   guards the persisted Tauri application identifier
+scripts/identity.json        current and legacy identifiers used by checks and startup migration
 tests/*.test.*          unit tests (frontend logic, WCAG contrast guard on the SCSS tokens)
 tests/ui/               Playwright UI tests + mock Tauri backend (real React app in Chromium)
 .github/workflows/ci.yml  Ubuntu (verify, build, UI tests) + Windows (cargo test, release build)
@@ -85,9 +102,9 @@ Tauri APIs used: `profile_identifier` (stable since 2.13, Windows = WebView2 nam
 
 ```powershell
 npm install
-npm run verify                        # contract check + typecheck + unit and contrast tests (no Rust needed)
+npm run verify                        # contract, lock, identity, typecheck, lint, and unit tests
 npm run test:ui                       # real React app in Chromium vs a mock backend (needs: npx playwright install chromium)
-npm run test:rust                     # unit tests of logic.rs (needs Rust)
+npm run test:rust                     # persistence/migration and backend recovery tests (needs Rust)
 npm run tauri dev                     # development (hot reload for the sidebar)
 npm run tauri build -- --no-bundle    # release exe: src-tauri\target\release\ai-hub.exe
 ```
@@ -132,7 +149,7 @@ Run in order; record results in section 8. Mark **FAIL** with the exact observat
 | T13 | Window size | Resize, close, relaunch. Also hand-edit `state.json` with absurd sizes (e.g. 1, 99999999). | Size restored; absurd values clamped (720x480 min). |
 | T14 | Diagnostics | Maintenance > Copy diagnostics, paste in a text editor. | Report present, no instance names; WebView2 version shown (or `unknown (...)`). |
 | T15 | In-page clipboard | In an instance, use Claude's own Copy button on a reply or code block, then paste elsewhere. | Copy works. If not, see `docs/API-VERIFICATION.md` (`enable_clipboard_access`). |
-| T16 | Downloads | Trigger a file/artifact download from Claude. | Completes with the WebView2 default behaviour; record where the file goes. |
+| T16 | Downloads | Trigger a file/artifact download from Claude. | Completes with the WebView2 default behaviour and shows a success/failure notice in the sidebar. |
 
 ## 7. Troubleshooting
 
@@ -159,7 +176,7 @@ Run in order; record results in section 8. Mark **FAIL** with the exact observat
 |---|---|---|
 | `node scripts/check-contract.mjs` (15 commands + argument names, mock-backend parity, 2 events, 4 structs, 7 page states, version/identifier/capability/feature consistency) | **PASS** | Also confirmed to **fail** on 6 injected drifts (wrong arg, missing handler, unknown state, mock drift, version mismatch, IPC granted to instances). Text-level check, not a compiler. |
 | `npm test`: frontend unit tests (`format.ts`) + WCAG contrast guard on the real SCSS tokens | **PASS** 10/10 | Contrast guard found a real defect (white avatar glyph 2.84:1 on yellow-green hues); fixed (now >= 4.75:1 for every hue). |
-| `npm run test:ui`: real React app in headless Chromium vs `mock-tauri.ts` (U1-U27: render, select, switch, rename/Escape/error, delete confirm+expiry, add/name reuse, compact rail, link validation, slow state, keyboard, notices, maintenance, backend-down, unload, a11y names, short-height layout, metrics, ticker leak, 20-instance limit + scrolling, long names, HTML-in-name, focus after rename/delete, diagnostics + clipboard refusal, live region) | **PASS** 27/27 | **Not WebView2 and not the real backend**: the mock re-implements the documented command behaviour. SCSS was compiled by a throwaway subset compiler here (real `sass` runs in CI). |
+| `npm run test:ui`: real React app in headless Chromium vs `mock-tauri.ts` (U1-U29: render, select, switch, rename/Escape/error, delete confirm+expiry, add/name reuse, compact rail, link validation, slow state, keyboard, notices, maintenance, backend-down, unload, a11y names, short-height layout, metrics, ticker leak, 20-instance limit + scrolling, long names, HTML-in-name, focus after rename/delete, diagnostics + clipboard refusal, live region, download completion, recovery notice) | **PASS** 29/29 | **Not WebView2 and not the real backend**: the mock re-implements the documented command behaviour. SCSS was compiled by a throwaway subset compiler here (real `sass` runs in CI). |
 | Mutation check of the UI suite (9 deliberate regressions) | 8 caught, 1 **not** caught | The Escape/blur guard in `AccountItem` is not provably needed in Chromium (no blur on unmount); kept as defensive code. A CSS cascade-order bug found by screenshot review is now covered by a test (confirmed to fail on the old order). |
 | Config files parse as JSON | **PASS** | `package.json`, `tauri.conf.json`, capability. |
 | Rust bracket-balance sanity check | **PASS** | Not a compile. |

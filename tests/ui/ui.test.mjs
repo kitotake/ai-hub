@@ -434,3 +434,18 @@ test("U27 the status area is a polite live region", () =>
     await h.row("Claude 1").locator(".pick").click();
     assert.equal(await page.locator(".status .current").getAttribute("aria-live"), "polite");
   }));
+
+test("U28 download completion notice appears in the sidebar", () =>
+  scenario(async (page, h) => {
+    await h.row("Claude 1").locator(".pick").click();
+    await h.mock(() => window.__mock.emit("notice", { id: "x", text: "Download completed: report.pdf." }));
+    await page.getByRole("status").getByText("Download completed: report.pdf.").waitFor();
+  }));
+
+test("U29 recovery notice from the initial snapshot appears in the sidebar", () =>
+  scenario(
+    async (page) => {
+      await page.getByRole("status").getByText("Profile purge is disabled to protect sessions.").waitFor();
+    },
+    { init: () => { window.__initialNotice = "Settings were recovered. Profile purge is disabled to protect sessions."; } },
+  ));

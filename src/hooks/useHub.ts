@@ -69,6 +69,7 @@ export function useHub(): Hub {
       .then((s) => {
         if (cancelled) return;
         setSnap(s);
+        if (s.notice) showNotice(s.notice);
         Object.values(s.pages).forEach(trackPage);
       })
       .catch((e: unknown) => setError(toMessage(e)));

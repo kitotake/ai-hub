@@ -10,6 +10,7 @@ const listeners = new Map<string, Set<Handler>>();
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 const st = {
+  startupNotice: ((w.__initialNotice ?? null) as string | null),
   accounts: [
     { id: "00000000-0000-4000-8000-000000000001", name: "Claude 1", hue: 255, used: false },
     { id: "00000000-0000-4000-8000-000000000002", name: "Claude 2", hue: 75, used: false },
@@ -85,7 +86,7 @@ function startLoad(id: string) {
 
 async function handle(cmd: string, a: Record<string, any>): Promise<unknown> {
   switch (cmd) {
-    case "get_state": return snapshot();
+    case "get_state": return snapshot(st.startupNotice);
     case "create_account": {
       if (st.accounts.length >= 20) throw "Limit reached: 20 instances.";
       const name = normalizeName(a.name);

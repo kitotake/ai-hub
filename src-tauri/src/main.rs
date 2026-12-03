@@ -15,6 +15,7 @@
 mod compat;
 mod logic;
 
+use ai_hub_logic::{read_state, report_startup_error, ReadOutcome, StateWriter};
 use logic::{
     clamp_window_size, classify, is_google_host, nav_scheme_ok, next_hue, normalize_name,
     parse_navigable, redact, sidebar_width, DEFAULT_WINDOW, HOME, MAX_ACCOUNTS, MIN_WINDOW,
@@ -23,13 +24,13 @@ use serde::{Deserialize, Serialize};
 use std::{
     collections::{HashMap, HashSet},
     fs::{self, OpenOptions},
-    io::Write,
+    io::{self, Write},
     path::{Path, PathBuf},
     sync::{Mutex, MutexGuard},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 use tauri::{
-    webview::{NewWindowResponse, PageLoadEvent, WebviewBuilder},
+    webview::{DownloadEvent, NewWindowResponse, PageLoadEvent, WebviewBuilder},
     window::WindowBuilder,
     AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, Url, WebviewUrl, WindowEvent,
 };
@@ -74,6 +75,9 @@ struct Persisted {
     /// Last logical inner size of the main window.
     #[serde(default)]
     window: Option<WinSize>,
+    /// State was rebuilt or sanitized; orphaned profiles must not be purged automatically.
+    #[serde(default)]
+    degraded: bool,
 }
 
 fn keep_alive() -> i64 {
@@ -88,6 +92,7 @@ impl Default for Persisted {
             unload_after_secs: -1,
             compact: false,
             window: None,
+            degraded: false,
         }
     }
 }
@@ -130,7 +135,18 @@ struct Store {
     inner: Mutex<Inner>,
     ops: Mutex<()>,
     dir: PathBuf,
+    writer: StateWriter,
+    degraded: bool,
+    startup_notice: Option<String>,
 }
+
+#[derive(Deserialize)]
+struct IdentityPin {
+    identifier: String,
+    legacy_identifiers: Vec<String>,
+}
+
+const IDENTITY_PIN: &str = include_str!("../../scripts/identity.json");
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     // A panic elsewhere must not brick the app: recover the data from a poisoned lock.
@@ -139,11 +155,11 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 
 impl Store {
     fn persist(&self) -> Result<(), String> {
-        let bytes = {
-            let g = lock(&self.inner);
-            serde_json::to_vec_pretty(&g.data).map_err(|e| e.to_string())?
-        };
-        write_atomic(&self.dir.join("state.json"), &bytes)
+        self.writer
+            .write_with(&self.dir.join("state.json"), || {
+                let g = lock(&self.inner);
+                serde_json::to_vec_pretty(&g.data).map_err(io::Error::other)
+            })
             .map_err(|e| format!("Could not save settings: {e}"))
     }
 
@@ -166,45 +182,114 @@ impl Store {
     }
 }
 
-fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    let tmp = path.with_extension("json.tmp");
-    fs::write(&tmp, bytes)?;
-    fs::rename(&tmp, path) // replaces an existing file on Windows too
+fn preserve_corrupt(path: &Path, dir: &Path, reason: &str) -> Result<(), String> {
+    let ts = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0);
+    let file_name = path
+        .file_name()
+        .ok_or_else(|| format!("Could not preserve invalid state at {}", path.display()))?;
+    let backup = path.with_file_name(format!("{}.corrupt-{ts}", file_name.to_string_lossy()));
+    fs::copy(path, &backup).map_err(|e| {
+        format!(
+            "Could not preserve invalid state at {}: {e}",
+            path.display()
+        )
+    })?;
+    let message = format!("{reason}; invalid file preserved at {}", backup.display());
+    report_startup_error(dir, &message)
+        .ok_or_else(|| format!("{message}; could not write startup-error.log"))?;
+    Ok(())
 }
 
-/// Loads settings; migrates the POC v1 `accounts.json`; keeps a copy of anything unreadable.
-fn load_persisted(dir: &Path) -> Persisted {
+fn accounts_removed_by_sanitize(data: &Persisted) -> usize {
+    let mut seen = HashSet::new();
+    let valid = data
+        .accounts
+        .iter()
+        .filter(|account| Uuid::parse_str(&account.id).is_ok() && seen.insert(account.id.as_str()))
+        .count();
+    data.accounts.len() - valid.min(MAX_ACCOUNTS)
+}
+
+/// Loads settings without treating an I/O failure as a first launch.
+fn load_persisted(dir: &Path, writer: &StateWriter) -> Result<(Persisted, bool), String> {
     let state = dir.join("state.json");
-    let mut data = match fs::read(&state) {
-        Ok(bytes) => match serde_json::from_slice::<Persisted>(&bytes) {
-            Ok(p) => p,
-            Err(_) => {
-                let ts = SystemTime::now()
-                    .duration_since(UNIX_EPOCH)
-                    .map(|d| d.as_secs())
-                    .unwrap_or(0);
-                let _ = fs::copy(&state, dir.join(format!("state.json.corrupt-{ts}")));
-                Persisted::default()
+    let mut data = match read_state(&state, 3, Duration::from_millis(150), |path| fs::read(path))
+        .map_err(|e| format!("Could not read settings at {}: {e}", state.display()))?
+    {
+        ReadOutcome::Data(bytes) => match serde_json::from_slice::<Persisted>(&bytes) {
+            Ok(data) => {
+                writer.backup_once(&state).map_err(|e| {
+                    format!("Could not back up settings at {}: {e}", state.display())
+                })?;
+                data
             }
-        },
-        Err(_) => match fs::read(dir.join("accounts.json")) {
-            Ok(bytes) => {
-                let mut accounts =
-                    serde_json::from_slice::<Vec<Account>>(&bytes).unwrap_or_default();
-                migrate_legacy(&mut accounts);
+            Err(error) => {
+                preserve_corrupt(
+                    &state,
+                    dir,
+                    &format!("Could not parse settings at {}: {error}", state.display()),
+                )?;
                 Persisted {
-                    accounts,
+                    degraded: true,
                     ..Persisted::default()
                 }
             }
-            Err(_) => Persisted::default(),
         },
+        ReadOutcome::Missing => {
+            let legacy = dir.join("accounts.json");
+            match read_state(&legacy, 3, Duration::from_millis(150), |path| {
+                fs::read(path)
+            })
+            .map_err(|e| {
+                format!(
+                    "Could not read legacy settings at {}: {e}",
+                    legacy.display()
+                )
+            })? {
+                ReadOutcome::Data(bytes) => match serde_json::from_slice::<Vec<Account>>(&bytes) {
+                    Ok(mut accounts) => {
+                        migrate_legacy(&mut accounts);
+                        Persisted {
+                            accounts,
+                            ..Persisted::default()
+                        }
+                    }
+                    Err(error) => {
+                        preserve_corrupt(
+                            &legacy,
+                            dir,
+                            &format!(
+                                "Could not parse legacy settings at {}: {error}",
+                                legacy.display()
+                            ),
+                        )?;
+                        Persisted {
+                            degraded: true,
+                            ..Persisted::default()
+                        }
+                    }
+                },
+                ReadOutcome::Missing => Persisted::default(),
+            }
+        }
     };
+    let removed = accounts_removed_by_sanitize(&data);
+    if removed > 0 {
+        let message =
+            format!("State sanitization will remove {removed} invalid or excess account(s).");
+        report_startup_error(dir, &message)
+            .ok_or_else(|| format!("{message}; could not write startup-error.log"))?;
+        data.degraded = true;
+    }
+    let degraded = data.degraded;
     sanitize(&mut data);
-    data
+    Ok((data, degraded))
 }
 
-/// POC v1 accounts had no colour and no `used` flag; they already own profiles on disk.
+/// Initial AI Hub accounts had no colour and no `used` flag; they already own profiles on disk.
 fn migrate_legacy(accounts: &mut [Account]) {
     let mut assigned: Vec<u16> = vec![];
     for a in accounts.iter_mut() {
@@ -390,7 +475,7 @@ fn handle_page_load(app: &AppHandle, id: &str, event: PageLoadEvent, url: &Url) 
     );
 }
 
-/// Popups are not supported in this POC. Plain https links go to the default browser.
+/// Popups are not supported. Plain https links go to the default browser.
 fn handle_new_window(app: &AppHandle, id: &str, url: Url) -> NewWindowResponse<tauri::Wry> {
     let host = url.host_str().unwrap_or("?").to_string();
     let text = if url.scheme() == "https" && !is_google_host(&host) {
@@ -427,10 +512,26 @@ fn ensure_webview(app: &AppHandle, id: &str) -> Result<(), String> {
     publish_page(app, PageState::new(id, "loading", &redact(&home)));
 
     let (app_load, id_load) = (app.clone(), id.to_string());
+    let (app_download, id_download) = (app.clone(), id.to_string());
     let (app_win, id_win) = (app.clone(), id.to_string());
     let builder = WebviewBuilder::new(lbl, WebviewUrl::External(home))
         .profile_identifier(bytes) // isolated cookies / localStorage / IndexedDB / cache
         .on_navigation(nav_scheme_ok)
+        .on_download(move |_wv, event| {
+            if let DownloadEvent::Finished { path, success, .. } = event {
+                let file_name = path
+                    .as_deref()
+                    .and_then(Path::file_name)
+                    .map(|name| name.to_string_lossy().into_owned());
+                let result = if success { "completed" } else { "failed" };
+                let text = match file_name {
+                    Some(name) => format!("Download {result}: {name}."),
+                    None => format!("Download {result}."),
+                };
+                notify(&app_download, &id_download, text);
+            }
+            true
+        })
         .on_new_window(move |url, _features| handle_new_window(&app_win, &id_win, url))
         .on_page_load(move |_wv, payload| {
             handle_page_load(&app_load, &id_load, payload.event(), payload.url())
@@ -508,7 +609,8 @@ async fn janitor(app: AppHandle) {
 
 #[tauri::command]
 async fn get_state(app: AppHandle) -> Result<Snapshot, String> {
-    Ok(snapshot(&app, None))
+    let notice = app.state::<Store>().startup_notice.clone();
+    Ok(snapshot(&app, notice))
 }
 
 #[tauri::command]
@@ -769,6 +871,11 @@ async fn scan_orphans(app: AppHandle) -> Result<Vec<String>, String> {
 
 #[tauri::command]
 async fn purge_orphans(app: AppHandle) -> Result<Snapshot, String> {
+    if app.state::<Store>().degraded {
+        return Err(
+            "State was rebuilt or sanitized; purge refused to protect browser profiles.".into(),
+        );
+    }
     let ids = orphan_ids(&app).await?;
     let mut ok = 0usize;
     let mut failed: Vec<String> = vec![];
@@ -860,7 +967,50 @@ async fn get_diagnostics(app: AppHandle) -> Result<String, String> {
 
 // ------------------------------------------------------------------ entry point
 
+fn migrate_user_data(identifier: &str) -> Result<(Vec<PathBuf>, usize), String> {
+    let pin: IdentityPin = serde_json::from_str(IDENTITY_PIN)
+        .map_err(|e| format!("Could not read the pinned legacy identifiers: {e}"))?;
+    if pin.identifier != identifier {
+        return Err(format!(
+            "Configured identifier \"{identifier}\" does not match pinned identifier \"{}\".",
+            pin.identifier
+        ));
+    }
+    let bases: Vec<PathBuf> = ["APPDATA", "LOCALAPPDATA"]
+        .iter()
+        .filter_map(std::env::var_os)
+        .map(PathBuf::from)
+        .collect();
+    let base_refs: Vec<&Path> = bases.iter().map(PathBuf::as_path).collect();
+    let legacy_ids: Vec<&str> = pin.legacy_identifiers.iter().map(String::as_str).collect();
+    let report = ai_hub_logic::migrate_legacy_data(&base_refs, identifier, &legacy_ids);
+    if !report.errors.is_empty() {
+        return Err(format!(
+            "Legacy data migration failed: {}",
+            report.errors.join("; ")
+        ));
+    }
+    Ok((report.migrated, report.skipped))
+}
+
 fn main() {
+    let context = tauri::generate_context!();
+    let identifier = context.config().identifier.clone();
+    let (migrated_sources, migration_skipped) = match migrate_user_data(&identifier) {
+        Ok(report) => report,
+        Err(error) => {
+            let data_dir = std::env::var_os("APPDATA")
+                .map(PathBuf::from)
+                .unwrap_or_else(std::env::temp_dir)
+                .join(&identifier);
+            let log = report_startup_error(&data_dir, &error)
+                .map(|path| format!(" See {}.", path.display()))
+                .unwrap_or_else(|| " Could not write startup-error.log.".to_string());
+            eprintln!("{error}.{log}");
+            std::process::exit(1);
+        }
+    };
+
     tauri::Builder::default()
         // Must be first: two app instances would fight over the same WebView2 profiles.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
@@ -871,10 +1021,23 @@ fn main() {
             }
         }))
         .plugin(tauri_plugin_opener::init())
-        .setup(|app| {
+        .setup(move |app| {
             let dir = app.path().app_data_dir()?;
             fs::create_dir_all(&dir)?;
-            let mut data = load_persisted(&dir);
+            let writer = StateWriter::new();
+            let (mut data, mut degraded) = match load_persisted(&dir, &writer) {
+                Ok(loaded) => loaded,
+                Err(error) => {
+                    let log = report_startup_error(&dir, &error)
+                        .map(|path| format!(" See {}.", path.display()))
+                        .unwrap_or_else(|| " Could not write startup-error.log.".to_string());
+                    return Err(io::Error::other(format!("{error}.{log}")).into());
+                }
+            };
+            if migration_skipped > 0 {
+                degraded = true;
+                data.degraded = true;
+            }
             if data.accounts.is_empty() {
                 for i in 1..=2 {
                     let hues: Vec<u16> = data.accounts.iter().map(|a| a.hue).collect();
@@ -901,9 +1064,31 @@ fn main() {
                 }),
                 ops: Mutex::new(()),
                 dir,
+                writer,
+                degraded,
+                startup_notice: if migration_skipped > 0 {
+                    Some(
+                        "Legacy session data was not copied because this app already has data. \
+                         Existing files were kept; profile purge is disabled."
+                            .to_string(),
+                    )
+                } else if degraded {
+                    Some(
+                        "Settings were recovered from damaged data. Profile purge is disabled to protect sessions."
+                            .to_string(),
+                    )
+                } else {
+                    None
+                },
             };
             store.persist()?;
             store.log("start");
+            for source in &migrated_sources {
+                store.log(&format!("migration\t{}", source.display()));
+            }
+            if migration_skipped > 0 {
+                store.log(&format!("migration-skipped\t{migration_skipped}"));
+            }
             let sidebar = sidebar_width(lock(&store.inner).data.compact);
             app.manage(store);
 
@@ -954,6 +1139,63 @@ fn main() {
             purge_orphans,
             get_diagnostics
         ])
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("error while running AI Hub");
+}
+
+#[cfg(test)]
+mod startup_recovery_tests {
+    use super::*;
+
+    fn test_dir(name: &str) -> PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("ai-hub-startup-{}-{name}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn valid_state_is_backed_up_before_it_can_be_rewritten() {
+        let dir = test_dir("valid");
+        let state = dir.join("state.json");
+        fs::write(&state, serde_json::to_vec(&Persisted::default()).unwrap()).unwrap();
+
+        let (data, degraded) = load_persisted(&dir, &StateWriter::new()).unwrap();
+
+        assert!(!degraded);
+        assert!(!data.degraded);
+        assert!(dir.join("state.json.bak").exists());
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn corrupt_state_is_preserved_and_recovery_disables_purge() {
+        let dir = test_dir("corrupt");
+        fs::write(dir.join("state.json"), b"{invalid").unwrap();
+
+        let (data, degraded) = load_persisted(&dir, &StateWriter::new()).unwrap();
+
+        assert!(degraded);
+        assert!(data.degraded);
+        assert!(fs::read_dir(&dir).unwrap().any(|entry| {
+            entry
+                .unwrap()
+                .file_name()
+                .to_string_lossy()
+                .starts_with("state.json.corrupt-")
+        }));
+        assert!(dir.join("startup-error.log").exists());
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn state_read_error_is_not_treated_as_first_launch() {
+        let dir = test_dir("unreadable");
+        fs::create_dir(dir.join("state.json")).unwrap();
+
+        assert!(load_persisted(&dir, &StateWriter::new()).is_err());
+        assert!(!dir.join("accounts.json").exists());
+        let _ = fs::remove_dir_all(dir);
+    }
 }
