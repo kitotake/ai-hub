@@ -20,28 +20,35 @@ export function createRevisionGate(): RevisionGate {
   };
 }
 
-export interface PendingCounter {
-  start(): void;
-  end(): void;
+export interface PendingTracker {
+  start(id: string | null): number;
+  end(token: number): void;
+  readonly current: string | null;
   readonly count: number;
-  readonly active: boolean;
 }
 
-/** Remplace un `pending` à id unique : le 1er `finally` n'efface plus le marqueur du 2e. */
-export function createPendingCounter(): PendingCounter {
-  let n = 0;
+/** Tracks overlapping actions without allowing an earlier completion to clear a later action. */
+export function createPendingTracker(): PendingTracker {
+  let next = 0;
+  const running = new Map<number, string | null>();
   return {
-    start() {
-      n += 1;
+    start(id) {
+      next += 1;
+      running.set(next, id);
+      return next;
     },
-    end() {
-      n = Math.max(0, n - 1);
+    end(token) {
+      running.delete(token);
+    },
+    get current() {
+      let current: string | null = null;
+      for (const id of running.values()) {
+        if (id !== null) current = id;
+      }
+      return current;
     },
     get count() {
-      return n;
-    },
-    get active() {
-      return n > 0;
+      return running.size;
     },
   };
 }

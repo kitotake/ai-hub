@@ -22,6 +22,8 @@ const st = {
   last_switch_ms: null as number | null,
   loaded: [] as string[],
   orphans: [] as string[],
+  degraded: (w.__initialDegraded ?? false) as boolean,
+  revision: 0,
 };
 const ctl = { autoReady: true, latency: 0, failures: new Map<string, string>(), calls: [] as { cmd: string; args: unknown }[], seq: 3 };
 
@@ -36,7 +38,11 @@ function setPage(id: string, state: string, host = "claude.ai", load_ms: number 
 
 // ---- mirrors of src-tauri/src/logic.rs
 function normalizeName(raw: string): string {
-  const c = raw.split(/\s+/).filter(Boolean).join(" ");
+  const c = raw
+    .replace(/[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/g, "")
+    .split(/\s+/)
+    .filter(Boolean)
+    .join(" ");
   if (!c) throw "The name cannot be empty.";
   if ([...c].length > 40) throw "The name is limited to 40 characters.";
   return c;
@@ -68,6 +74,8 @@ const snapshot = (notice: string | null = null, created: string | null = null) =
   loaded: [...st.loaded],
   notice,
   created,
+  revision: ++st.revision,
+  degraded: st.degraded,
 });
 
 function need(id: string) {
@@ -124,7 +132,12 @@ async function handle(cmd: string, a: Record<string, any>): Promise<unknown> {
       return snapshot();
     }
     case "scan_orphans": return [...st.orphans];
-    case "purge_orphans": { const n = st.orphans.length; st.orphans = []; return snapshot(`Purged ${n} orphaned profile(s).`); }
+    case "purge_orphans": {
+      if (st.degraded) throw "State was rebuilt or sanitized; purge refused to protect browser profiles.";
+      const targets = [...new Set(a.ids as string[])].filter((id) => st.orphans.includes(id));
+      st.orphans = st.orphans.filter((id) => !targets.includes(id));
+      return snapshot(`Purged ${targets.length} orphaned profile(s).`);
+    }
     case "get_diagnostics": return "AI Hub diagnostics\nversion: mock\ninstances: " + st.accounts.length;
     default: throw `Command ${cmd} not found`;
   }
@@ -157,4 +170,5 @@ w.__mock = {
   setAutoReady: (v: boolean) => { ctl.autoReady = v; },
   setLatency: (ms: number) => { ctl.latency = ms; },
   setOrphans: (ids: string[]) => { st.orphans = ids; },
+  setDegraded: (v: boolean) => { st.degraded = v; },
 };

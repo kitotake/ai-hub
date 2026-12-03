@@ -25,6 +25,8 @@ jobs:
       - run: npm run lint
       - run: npm run verify # contrat + lock + typecheck + tests
       - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:ui
 
   logic:
     # Logique pure sans Tauri : tests rapides, pas de 0xc0000139 (audit E4).

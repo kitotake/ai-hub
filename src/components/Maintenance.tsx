@@ -1,6 +1,9 @@
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Hub } from "../hooks/useHub";
 import type { Snapshot } from "../api";
 import { UNLOAD_CHOICES } from "../lib/format";
+
+const PURGE_CONFIRM_MS = 4_000;
 
 interface Props {
   hub: Hub;
@@ -9,6 +12,30 @@ interface Props {
 
 export function Maintenance({ hub, snap }: Props) {
   const known = UNLOAD_CHOICES.some((c) => c.secs === snap.unload_after_secs);
+  const [confirmingPurge, setConfirmingPurge] = useState(false);
+  const purgeTimer = useRef<number | undefined>(undefined);
+
+  const cancelPurgeConfirmation = useCallback(() => {
+    window.clearTimeout(purgeTimer.current);
+    setConfirmingPurge(false);
+  }, []);
+
+  useEffect(() => {
+    cancelPurgeConfirmation();
+  }, [hub.orphans, cancelPurgeConfirmation]);
+
+  useEffect(() => () => window.clearTimeout(purgeTimer.current), []);
+
+  const requestPurge = () => {
+    if (!confirmingPurge) {
+      setConfirmingPurge(true);
+      purgeTimer.current = window.setTimeout(() => setConfirmingPurge(false), PURGE_CONFIRM_MS);
+      return;
+    }
+    cancelPurgeConfirmation();
+    void hub.purgeOrphans();
+  };
+
   return (
     <details className="maintenance">
       <summary>Memory and maintenance</summary>
@@ -32,16 +59,25 @@ export function Maintenance({ hub, snap }: Props) {
       <div className="field">
         <span>Orphaned browser profiles</span>
         <div className="tools">
-          <button onClick={() => void hub.scanOrphans()}>Scan</button>
+          <button onClick={() => {
+            cancelPurgeConfirmation();
+            void hub.scanOrphans();
+          }}>Scan</button>
           <button
             className="danger"
-            disabled={!hub.orphans || hub.orphans.length === 0}
-            onClick={() => void hub.purgeOrphans()}
+            disabled={snap.degraded || !hub.orphans || hub.orphans.length === 0}
+            onClick={requestPurge}
             title="Deletes browsing data of profiles that belong to no instance"
           >
-            Purge{hub.orphans && hub.orphans.length > 0 ? ` (${hub.orphans.length})` : ""}
+            {confirmingPurge ? "Confirm purge" : "Purge"}
+            {hub.orphans && hub.orphans.length > 0 ? ` (${hub.orphans.length})` : ""}
           </button>
         </div>
+        {snap.degraded && (
+          <p className="hint" role="status">
+            Saved state was recovered or sanitized. Purging is disabled to protect browser profiles.
+          </p>
+        )}
         {hub.orphans && (
           <p className="hint">
             {hub.orphans.length === 0

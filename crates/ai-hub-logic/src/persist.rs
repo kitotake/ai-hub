@@ -106,12 +106,21 @@ impl StateWriter {
         let _guard = self.io.lock().unwrap_or_else(|e| e.into_inner());
         let bytes = make_bytes()?;
         let tmp = with_suffix(path, "tmp");
-        {
+        let write_result = (|| {
             let mut f = File::create(&tmp)?;
             f.write_all(&bytes)?;
             f.sync_all()?;
+            Ok(())
+        })();
+        if let Err(error) = write_result {
+            let _ = fs::remove_file(&tmp);
+            return Err(error);
         }
-        rename_with_retry(&tmp, path, 3, Duration::from_millis(50))
+        let rename_result = rename_with_retry(&tmp, path, 3, Duration::from_millis(50));
+        if rename_result.is_err() {
+            let _ = fs::remove_file(&tmp);
+        }
+        rename_result
     }
 }
 
@@ -241,6 +250,20 @@ mod tests {
         assert_eq!(fs::read(&bak).unwrap(), b"v1");
         let _ = fs::remove_file(&path);
         let _ = fs::remove_file(&bak);
+    }
+
+    #[test]
+    fn failed_rename_cleans_up_temporary_file() {
+        let dir = tmp_path("rename-failure");
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("state.json");
+        fs::create_dir(&path).unwrap();
+        let writer = StateWriter::new();
+
+        assert!(writer.write_with(&path, || Ok(b"state".to_vec())).is_err());
+        assert!(!with_suffix(&path, "tmp").exists());
+        let _ = fs::remove_dir_all(dir);
     }
 
     #[test]

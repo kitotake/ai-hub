@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "IPC for the local sidebar webview only. Remote claude.ai webviews get NO IPC.",
   "webviews": ["ui"],
-  "permissions": ["core:default"]
+  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
 }

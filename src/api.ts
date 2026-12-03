@@ -41,6 +41,8 @@ export interface Snapshot {
   loaded: string[];
   notice: string | null;
   created: string | null;
+  revision: number;
+  degraded: boolean;
 }
 
 export interface Notice {
@@ -64,7 +66,7 @@ export const api = {
   setCompact: (compact: boolean) => invoke<Snapshot>("set_compact", { compact }),
   remove: (id: string) => invoke<Snapshot>("delete_account", { id }),
   scanOrphans: () => invoke<string[]>("scan_orphans"),
-  purgeOrphans: () => invoke<Snapshot>("purge_orphans"),
+  purgeOrphans: (ids: string[]) => invoke<Snapshot>("purge_orphans", { ids }),
   diagnostics: () => invoke<string>("get_diagnostics"),
 };
 

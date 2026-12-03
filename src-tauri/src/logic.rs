@@ -4,7 +4,6 @@ use tauri::Url;
 pub const SIDEBAR_FULL: f64 = 260.0;
 pub const SIDEBAR_COMPACT: f64 = 68.0;
 pub const HOME: &str = "https://claude.ai/";
-pub const MAX_NAME_CHARS: usize = 40;
 pub const MAX_ACCOUNTS: usize = 20;
 pub const DEFAULT_WINDOW: (f64, f64) = (1280.0, 820.0);
 pub const MIN_WINDOW: (f64, f64) = (720.0, 480.0);
@@ -41,10 +40,6 @@ pub fn is_claude_host(host: &str) -> bool {
         .any(|d| host_matches(host, d))
 }
 
-pub fn is_google_host(host: &str) -> bool {
-    host_matches(host, "google.com")
-}
-
 /// Coarse location of a page. This is NOT proof of authentication.
 pub fn classify(url: &Url) -> &'static str {
     match url.scheme() {
@@ -66,15 +61,6 @@ pub fn classify(url: &Url) -> &'static str {
     }
 }
 
-/// Top-level navigation policy inside an instance: block local/privileged schemes only.
-/// Authentication flows hop across many hosts, so hosts are deliberately NOT restricted.
-pub fn nav_scheme_ok(url: &Url) -> bool {
-    !matches!(
-        url.scheme(),
-        "file" | "tauri" | "ipc" | "asset" | "ftp" | "javascript"
-    )
-}
-
 /// Only the host is ever sent to the UI or logged: paths/queries/fragments can hold tokens.
 pub fn redact(url: &Url) -> String {
     url.host_str().unwrap_or("").to_string()
@@ -93,20 +79,6 @@ pub fn parse_navigable(input: &str) -> Result<Url, String> {
                 .into(),
         ),
     }
-}
-
-pub fn normalize_name(raw: &str) -> Result<String, String> {
-    let collapsed = raw.split_whitespace().collect::<Vec<_>>().join(" ");
-    let cleaned: String = collapsed.chars().filter(|c| !c.is_control()).collect();
-    if cleaned.is_empty() {
-        return Err("The name cannot be empty.".into());
-    }
-    if cleaned.chars().count() > MAX_NAME_CHARS {
-        return Err(format!(
-            "The name is limited to {MAX_NAME_CHARS} characters."
-        ));
-    }
-    Ok(cleaned)
 }
 
 fn circular_distance(a: u16, b: u16) -> u16 {
@@ -162,13 +134,6 @@ mod tests {
     }
 
     #[test]
-    fn navigation_scheme_policy() {
-        assert!(nav_scheme_ok(&u("https://claude.ai/")));
-        assert!(!nav_scheme_ok(&u("file:///C:/Windows/win.ini")));
-        assert!(!nav_scheme_ok(&u("tauri://localhost/")));
-    }
-
-    #[test]
     fn redaction_keeps_only_host() {
         assert_eq!(
             redact(&u("https://claude.ai/magic/abc?token=secret#frag")),
@@ -183,17 +148,6 @@ mod tests {
         assert!(parse_navigable("https://claude.ai.evil.com/").is_err());
         assert!(parse_navigable("javascript:alert(1)").is_err());
         assert!(parse_navigable("not a url").is_err());
-    }
-
-    #[test]
-    fn names_are_normalised() {
-        assert_eq!(
-            normalize_name("  Work \t account \n").unwrap(),
-            "Work account"
-        );
-        assert!(normalize_name("   ").is_err());
-        assert!(normalize_name(&"x".repeat(MAX_NAME_CHARS + 1)).is_err());
-        assert!(normalize_name(&"x".repeat(MAX_NAME_CHARS)).is_ok());
     }
 
     #[test]

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, onNotice, onPageState, type PageState, type Snapshot } from "../api";
 import { describe, HUE_STEP, nextName, toMessage, type StatusView } from "../lib/format";
+import { createPendingTracker, createRevisionGate } from "./revision";
 
 const NOTICE_MS = 10_000;
 
@@ -44,6 +45,8 @@ export function useHub(): Hub {
   const [diagnostics, setDiagnostics] = useState<string | null>(null);
   const [now, setNow] = useState<number>(() => Date.now());
   const noticeTimer = useRef<number | undefined>(undefined);
+  const [gate] = useState(createRevisionGate);
+  const [tracker] = useState(createPendingTracker);
 
   const showNotice = useCallback((text: string) => {
     window.clearTimeout(noticeTimer.current);
@@ -61,27 +64,45 @@ export function useHub(): Hub {
     });
   }, []);
 
-  // Initial state, then live events from the backend.
+  // Subscribe before requesting the initial snapshot so events emitted during startup are not lost.
   useEffect(() => {
     let cancelled = false;
-    api
-      .state()
-      .then((s) => {
+    const unlisten: Array<() => void> = [];
+    const livePages = new Set<string>();
+    const onPage = (page: PageState) => {
+      livePages.add(page.id);
+      trackPage(page);
+    };
+    void (async () => {
+      try {
+        const offs = await Promise.all([
+          onPageState(onPage),
+          onNotice((n) => showNotice(n.text)),
+        ]);
+        if (cancelled) {
+          offs.forEach((off) => off());
+          return;
+        }
+        unlisten.push(...offs);
+        const state = await api.state();
         if (cancelled) return;
-        setSnap(s);
-        if (s.notice) showNotice(s.notice);
-        Object.values(s.pages).forEach(trackPage);
-      })
-      .catch((e: unknown) => setError(toMessage(e)));
-    const offPage = onPageState(trackPage);
-    const offNotice = onNotice((n) => showNotice(n.text));
+        if (gate.accept(state.revision)) {
+          setSnap(state);
+          if (state.notice) showNotice(state.notice);
+        }
+        Object.values(state.pages)
+          .filter((page) => !livePages.has(page.id))
+          .forEach(trackPage);
+      } catch (e: unknown) {
+        if (!cancelled) setError(toMessage(e));
+      }
+    })();
     return () => {
       cancelled = true;
-      void offPage.then((f) => f());
-      void offNotice.then((f) => f());
+      unlisten.forEach((off) => off());
       window.clearTimeout(noticeTimer.current);
     };
-  }, [trackPage, showNotice]);
+  }, [trackPage, showNotice, gate]);
 
   // Tick only while something is loading (drives the "slow" derivation).
   const anyLoading = Object.keys(loadingSince).length > 0;
@@ -93,21 +114,23 @@ export function useHub(): Hub {
 
   const act = useCallback(
     async (call: () => Promise<Snapshot>, busyId: string | null = null): Promise<Snapshot | null> => {
-      setPending(busyId);
+      const token = tracker.start(busyId);
+      setPending(tracker.current);
       setError(null);
       try {
         const s = await call();
-        setSnap(s);
+        if (gate.accept(s.revision)) setSnap(s);
         if (s.notice) showNotice(s.notice);
         return s;
       } catch (e: unknown) {
         setError(toMessage(e));
         return null;
       } finally {
-        setPending(null);
+        tracker.end(token);
+        setPending(tracker.current);
       }
     },
-    [showNotice],
+    [showNotice, gate, tracker],
   );
 
   const statusOf = useCallback(
@@ -168,9 +191,11 @@ export function useHub(): Hub {
   }, []);
 
   const purgeOrphans = useCallback(async () => {
-    const s = await act(() => api.purgeOrphans());
+    const ids = orphans ?? [];
+    if (ids.length === 0) return;
+    const s = await act(() => api.purgeOrphans(ids));
     if (s) setOrphans(null);
-  }, [act]);
+  }, [act, orphans]);
 
   const collectDiagnostics = useCallback(async () => {
     setError(null);

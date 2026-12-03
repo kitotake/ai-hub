@@ -1,10 +1,11 @@
 # Tauri API verification log (target: tauri 2.13.0)
 
-Why this file exists: the backend has never been compiled. When a compile error appears, find the call here first.
+Why this file exists: to track evidence for Tauri APIs and runtime behaviors. When upgrading Tauri or changing these calls, update the evidence and rerun the Windows checks.
 Status legend:
 - **DOC** = read on docs.rs `tauri 2.13.0` during development (signature or worked example matches our usage)
 - **LIST** = method/type name seen in docs.rs listings; exact signature not read
 - **ANALOGY** = inferred from a deprecated twin or from release notes
+- **BUILD** = compiled successfully in the current Windows `cargo check` / `cargo test` run; runtime behavior still needs manual verification
 - **NONE** = written from memory, not checked
 
 | API used (file) | Status | Evidence / note |
@@ -17,14 +18,14 @@ Status legend:
 | `WebviewBuilder::on_page_load(Fn(Webview<R>, PageLoadPayload<'_>) + Send + Sync + 'static)`; `payload.event()`, `payload.url()`, `PageLoadEvent::{Started, Finished}` | DOC | There is **no success flag**: a failed load may still report `Finished` (see README limitation 4). |
 | `Window::add_child(builder, position, size)` | DOC | Docs examples pass `LogicalPosition` + a size; we pass `LogicalPosition` + `LogicalSize`. |
 | `tauri::window::WindowBuilder::new(app, "label").build()?` | DOC | Same as the docs setup-hook example. `.inner_size(..)` / `.min_inner_size(..)` / `.title(..)`: NONE. |
-| `AppHandle::fetch_profile_identifiers`, `AppHandle::remove_profile` | ANALOGY | Exist since 2.13.0 (release notes; `WebviewBuilder::profile_identifier` docs say "use ... to manage the profiles"). Deprecated twin: `pub async fn fetch_data_store_identifiers(&self) -> Result<Vec<[u8; 16]>>`. **Only `compat.rs` calls them.** |
-| `Webview::show/hide/close/set_position/set_size/set_focus/reload/navigate/url/clear_all_browsing_data` | LIST | Names confirmed on the `Webview` struct page; argument types assumed (`navigate(Url)`, positions/sizes via `Into<Position/Size>`). |
-| `Manager::get_window / get_webview / webviews`, `Emitter::emit_to("ui", ..)` | NONE | `get_window`/`get_webview`/`webviews` are gated by `unstable`. |
-| `Window::on_window_event`, `WindowEvent::{Resized, ScaleFactorChanged{..}, CloseRequested{..}}` | NONE | Standard Tauri 2 API. |
-| `tauri::webview_version()` | NONE | Only used by diagnostics. Replace with a literal if it does not compile. |
-| `tauri_plugin_opener::OpenerExt::opener().open_url(url, None::<&str>)` | NONE | |
-| `tauri_plugin_single_instance::init(|app, args, cwd| ..)` | NONE | Must be the first plugin registered. |
-| `tauri::async_runtime::spawn`, `tokio::time::sleep` (feature `time`) | NONE | Tauri's runtime is tokio. |
+| `AppHandle::fetch_profile_identifiers`, `AppHandle::remove_profile` | BUILD | Both calls compile through the isolated `compat.rs` adapter; runtime profile enumeration/deletion still needs a Windows test. |
+| `Webview::show/hide/close/set_position/set_size/set_focus/reload/navigate/url/clear_all_browsing_data` | BUILD | Compiled successfully; runtime behavior still needs manual verification. |
+| `Manager::get_window / get_webview / webviews`, `Emitter::emit_to("ui", ..)` | BUILD | Compiled with the `unstable` feature. |
+| `Window::on_window_event`, `WindowEvent::{Resized, ScaleFactorChanged{..}, CloseRequested{..}}` | BUILD | Compiled successfully. |
+| `tauri::webview_version()` | BUILD | Compiled successfully; used only by diagnostics. |
+| `tauri_plugin_opener::OpenerExt::opener().open_url(url, None::<&str>)` | BUILD | Compiled successfully. |
+| `tauri_plugin_single_instance::init(|app, args, cwd| ..)` | BUILD | Compiled successfully; remains the first plugin registered. |
+| `tauri::async_runtime::spawn`, `tokio::time::sleep` (feature `time`) | BUILD | Compiled successfully. |
 
 ## Behaviours the docs make relevant (not yet exercised)
 

@@ -16,17 +16,18 @@ no credential storage, no automated login, no user-agent spoofing.
 | Instances | Create, rename (inline), recolour, delete (two-step confirm). Max 20. Names are validated (trimmed, 40 chars). Colours are chosen to stay distinct. |
 | Isolation | Every instance = its own WebView2 profile, id = the account UUID. Remote pages get **no Tauri IPC** (the capability only targets the local `ui` webview). |
 | Persistence | `state.json` (serialized atomic writes, `.bak` backup, corrupt-file copy, and v1 `accounts.json` migration). An unreadable file stops startup instead of silently creating accounts. |
-| Switching | Other instances are hidden (`hide`) or closed depending on the unload policy; focus goes to the page so you can type immediately. Concurrent switches are serialised. |
+| Switching | Other instances are hidden (`hide`) or closed depending on the unload policy; focus goes to the page so you can type immediately. Concurrent switches are serialised, stale snapshots are ignored, and the janitor never unloads the active instance. |
 | Memory policy | Keep hidden (default) / unload after 5 min / after 15 min / immediately. Login survives unloading because it lives in the profile on disk. |
 | Status | Loading indicator, "slow" after 20 s, sign-in/Google/other/error states, last switch time, page load time, live view count. |
 | Auth helpers | **Open in browser** (default browser, separate session). **Paste a claude.ai link** (e.g. an email sign-in link) to open it *inside* the instance, so the session lands in the right profile. Only https links on claude.ai / claude.com / anthropic.com are accepted. |
-| Links / popups | `target=_blank` links open in the default browser. Popups are denied (message shown). Only `file:`, `tauri:`, `ipc:`, `asset:`, `ftp:`, `javascript:` navigations are blocked; hosts are not restricted so sign-in redirects keep working. |
+| Links / popups | HTTPS links opened by `target=_blank` use the default browser; Google sign-in and non-HTTPS popups are blocked with distinct notices. In-instance navigation allows only `https:`, `http:`, `about:` and `blob:`; hosts are not restricted so sign-in redirects keep working. |
 | Privacy | Only the **host** of a page is sent to the UI or logged (paths/queries/fragments can hold sign-in tokens). |
-| Cleanup | Deleting an instance clears its data and deletes its profile (with retries). Maintenance panel scans/purges orphaned profiles. |
+| Cleanup | Deleting an instance clears its data and deletes its profile (with retries). Maintenance rechecks scanned orphan IDs before deletion, requires a second confirmation, and disables purge when state is degraded. |
+| Persistence notices | A state write failure is shown without falsely reporting that an already-applied action was rolled back. |
 | Robustness | Single-instance plugin (two app copies would fight over profiles), poisoned-lock recovery, documented lock discipline, creation failure leaves a visible error state. |
 | Metrics | `metrics.log` (switch/load timings) + `BENCHMARK.ps1` (RAM/CPU/latency/disk). |
 | Window | Last window size is saved on close and restored (clamped to sane bounds). Position and maximised state are not saved. |
-| Support | Maintenance > **Copy diagnostics**: versions, WebView2 runtime, settings, per-instance state and the last log lines. Instance names are omitted; falls back to a selectable text box if the clipboard is refused. |
+| Support | Maintenance > **Copy diagnostics**: versions, WebView2 runtime, settings, per-instance state and the last log lines. Instance names and the user's home-directory path are omitted; falls back to a selectable text box if the clipboard is refused. |
 | Accessibility | Focus returns to the instance after rename, never falls on `<body>` after delete, status area is a polite live region, all controls are named, text contrast >= 4.5:1 (tested). |
 
 Not included in this version: themes, animations beyond status feedback, settings screens, favourites, history,
@@ -45,7 +46,9 @@ purging is disabled to protect untracked sessions. Other migration errors are lo
 If `state.json` is corrupt, the original is preserved as `state.json.corrupt-<timestamp>`; if valid,
 the previous state is backed up as `state.json.bak`. Recovered state is marked degraded and profile
 purging stays disabled until an intact state file is restored from the backup. Do not use
-Maintenance > Purge while recovering sessions.
+Maintenance > Purge while recovering sessions. Otherwise, Purge only removes profiles from the most
+recent scan that are still orphaned at execution time, and requires a second confirmation; scanning
+again cancels that confirmation.
 
 ## 2. Architecture
 
@@ -55,7 +58,7 @@ src-tauri/src/logic.rs  pure helpers + Rust unit tests (classify, link validatio
 crates/ai-hub-logic/   pure policy, reliable state I/O, and legacy profile migration
 src-tauri/src/compat.rs the ONLY place that calls the profile-management APIs whose signatures are unverified
 src/api.ts              typed invoke/listen layer (mirrors Rust structs)
-src/hooks/useHub.ts     all UI state and actions
+src/hooks/useHub.ts     all UI state and actions; revision-gates snapshots
 src/components/*        Sidebar, AccountList/Item, StatusPanel, Maintenance, Icon
 src/styles/*.scss       tokens, base, sidebar, accounts, status, responsive (last on purpose), OLED dark
 scripts/check-contract.mjs   static Rust<->TS contract check
@@ -86,8 +89,8 @@ Tauri APIs used: `profile_identifier` (stable since 2.13, Windows = WebView2 nam
 | Account isolation | One WebView2 named profile per account (UUID). Cookies, storage, cache are never shared. | NOT RUN (T1) |
 | Credentials | No passwords, tokens or cookies are read, stored, logged or sent anywhere. No backend, no network code of our own. | By design (code review) |
 | Sign-in tokens in URLs | Only the host of a page leaves the webview layer (UI, logs). Pasted sign-in links are validated (https + Anthropic hosts) and never logged. | Unit-tested logic (Rust test NOT RUN; UI mock tested) |
-| Dangerous navigation | `file:`, `tauri:`, `ipc:`, `asset:`, `ftp:`, `javascript:` blocked in instances; popups denied; external links go to the default browser. | NOT RUN |
-| Local UI hardening | Strict production CSP; React escapes all instance names; names are length/control-char validated server-side. | CSP NOT RUN |
+| Dangerous navigation | Only `https:`, `http:`, `about:` and `blob:` navigations are allowed in instances; non-HTTPS popups are blocked; HTTPS external links open in the default browser except Google sign-in. | Not runtime-verified |
+| Local UI hardening | Production CSP blocks objects, base URL changes, form submissions and framing; React escapes instance names; names are length/control/bidi-format validated server-side. | CSP still needs release verification |
 | Bypassing site rules | None: no user-agent spoofing, no proxy, no CAPTCHA/MFA handling. Blocked flows are reported, with a browser fallback. | By design |
 | Data removal | Delete = clear browsing data + delete profile (retried) + orphan scan. | NOT RUN (T7) |
 | Local files | `state.json` (names, colours, active id, policy) and `metrics.log` (ids, timings, hosts). No secrets. | By design |
@@ -170,25 +173,25 @@ Run in order; record results in section 8. Mark **FAIL** with the exact observat
 
 ## 8. Results
 
-### Verified in the authoring environment (Linux, no Rust/Windows/network)
+### Verified in the current Windows environment
 
 | Check | Result | Notes |
 |---|---|---|
-| `node scripts/check-contract.mjs` (15 commands + argument names, mock-backend parity, 2 events, 4 structs, 7 page states, version/identifier/capability/feature consistency) | **PASS** | Also confirmed to **fail** on 6 injected drifts (wrong arg, missing handler, unknown state, mock drift, version mismatch, IPC granted to instances). Text-level check, not a compiler. |
-| `npm test`: frontend unit tests (`format.ts`) + WCAG contrast guard on the real SCSS tokens | **PASS** 10/10 | Contrast guard found a real defect (white avatar glyph 2.84:1 on yellow-green hues); fixed (now >= 4.75:1 for every hue). |
-| `npm run test:ui`: real React app in headless Chromium vs `mock-tauri.ts` (U1-U29: render, select, switch, rename/Escape/error, delete confirm+expiry, add/name reuse, compact rail, link validation, slow state, keyboard, notices, maintenance, backend-down, unload, a11y names, short-height layout, metrics, ticker leak, 20-instance limit + scrolling, long names, HTML-in-name, focus after rename/delete, diagnostics + clipboard refusal, live region, download completion, recovery notice) | **PASS** 29/29 | **Not WebView2 and not the real backend**: the mock re-implements the documented command behaviour. SCSS was compiled by a throwaway subset compiler here (real `sass` runs in CI). |
-| Mutation check of the UI suite (9 deliberate regressions) | 8 caught, 1 **not** caught | The Escape/blur guard in `AccountItem` is not provably needed in Chromium (no blur on unmount); kept as defensive code. A CSS cascade-order bug found by screenshot review is now covered by a test (confirmed to fail on the old order). |
-| Config files parse as JSON | **PASS** | `package.json`, `tauri.conf.json`, capability. |
-| Rust bracket-balance sanity check | **PASS** | Not a compile. |
-| PowerShell delimiter-balance check | **PASS** | Not an execution. |
+| `npm run verify` | **PASS** (19 JS tests) | Contract, Cargo lock, identity pin, strict TypeScript, ESLint and unit tests. |
+| `npm run build` | **PASS** | Production Vite build, including Sass compilation. |
+| `npm run test:ui` | **PASS** (31 UI tests) | Real React app in headless Chromium with a mock backend; not a WebView2 integration test. Includes purge confirmation, rescanning and degraded-state guards. |
+| `cargo test --manifest-path crates/ai-hub-logic/Cargo.toml` | **PASS** (21 tests) | Pure persistence, migration, navigation, purge and name logic. |
+| `cargo test --manifest-path src-tauri/Cargo.toml` | **PASS** (9 tests) | Backend startup recovery and helper tests. |
+| `cargo check --manifest-path src-tauri/Cargo.toml` | **PASS** | Compiled the Tauri backend on Windows. |
+| `cargo clippy --manifest-path crates/ai-hub-logic/Cargo.toml --all-targets -- -D warnings` | **PASS** | Pure logic crate, warnings denied. |
+| `cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings` | **PASS** | Windows Rust backend compiles with warnings denied. |
+| Tauri config / capability checks | **PASS** | Backend compilation validated the current Tauri configuration and capability permissions. |
 
-### Not verified (must be run on Windows)
+### Still requires manual WebView2 / release verification
 
 | Check | Result |
 |---|---|
-| `cargo build` / Tauri compile (incl. unstable API usage, `remove_profile` signature) | **NOT RUN** |
-| `cargo test` (logic.rs unit tests) | **NOT RUN** |
-| `npm install`, `vite build`, SCSS compilation | **NOT RUN** |
+| Release packaging and production CSP in the actual Tauri WebView2 window | **NOT RUN** |
 | `BENCHMARK.ps1` execution (all modes) | **NOT RUN** |
 | T1 Isolation | **NOT RUN** |
 | T2 Persistence | **NOT RUN** |

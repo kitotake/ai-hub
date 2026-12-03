@@ -245,9 +245,43 @@ test("U13 maintenance: unload policy and orphan scan/purge", () =>
     const purge = page.getByRole("button", { name: "Purge (2)" });
     assert.ok(await purge.isEnabled());
     await purge.click();
+    assert.ok(await page.getByRole("button", { name: "Confirm purge (2)" }).isVisible());
+    assert.equal((await h.calls()).filter((c) => c === "purge_orphans").length, 0);
+    await page.getByRole("button", { name: "Confirm purge (2)" }).click();
     await page.locator(".banner.info", { hasText: "Purged 2" }).waitFor();
+    assert.deepEqual(await h.lastCall("purge_orphans"), { ids: ["a", "b"] });
     await h.shot("u13-maintenance");
   }, { height: 900 }));
+
+test("U28 rescanning cancels purge confirmation and uses the refreshed profile list", () =>
+  scenario(async (page, h) => {
+    await page.locator("summary", { hasText: "Memory and maintenance" }).click();
+    await h.mock(() => window.__mock.setOrphans(["old"]));
+    await page.getByRole("button", { name: "Scan" }).click();
+    await page.getByText(/1 found/).waitFor();
+    await page.getByRole("button", { name: "Purge (1)" }).click();
+    await page.getByRole("button", { name: "Confirm purge (1)" }).waitFor();
+
+    await h.mock(() => window.__mock.setOrphans(["fresh"]));
+    await page.getByRole("button", { name: "Scan" }).click();
+    await page.getByText(/1 found/).waitFor();
+    assert.ok(await page.getByRole("button", { name: "Purge (1)" }).isVisible());
+    assert.equal((await h.calls()).filter((c) => c === "purge_orphans").length, 0);
+    await page.getByRole("button", { name: "Purge (1)" }).click();
+    await page.getByRole("button", { name: "Confirm purge (1)" }).click();
+    assert.deepEqual(await h.lastCall("purge_orphans"), { ids: ["fresh"] });
+  }, { height: 900 }));
+
+test("U29 recovered state disables orphan purging", () =>
+  scenario(async (page, h) => {
+    await page.locator("summary", { hasText: "Memory and maintenance" }).click();
+    await h.mock(() => window.__mock.setOrphans(["orphan"]));
+    await page.getByRole("button", { name: "Scan" }).click();
+    await page.getByText(/1 found/).waitFor();
+    assert.ok(await page.getByText(/Purging is disabled to protect browser profiles/).isVisible());
+    assert.ok(await page.getByRole("button", { name: "Purge (1)" }).isDisabled());
+    assert.equal((await h.calls()).filter((c) => c === "purge_orphans").length, 0);
+  }, { height: 900, init: () => { window.__initialDegraded = true; } }));
 
 test("U14 backend unreachable at start is reported, not a blank screen", () =>
   scenario(async (page) => {
