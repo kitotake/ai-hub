@@ -9,7 +9,8 @@ export type IconName =
   | "panel"
   | "link"
   | "check"
-  | "x";
+  | "x"
+  | "more";
 
 const PATHS: Record<IconName, string> = {
   plus: "M12 5v14M5 12h14",
@@ -23,6 +24,7 @@ const PATHS: Record<IconName, string> = {
   link: "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1",
   check: "M5 12l5 5L20 6",
   x: "M6 6l12 12M18 6L6 18",
+  more: "M5 12h.01M12 12h.01M19 12h.01",
 };
 
 interface IconProps {

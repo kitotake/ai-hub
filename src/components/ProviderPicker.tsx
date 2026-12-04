@@ -34,7 +34,7 @@ export function ProviderPicker({ onPick, onClose, busy = false }: Props) {
   const groups = providersByTier();
 
   return (
-    <div className="provider-picker" role="dialog" aria-label="Choose an AI for the new instance">
+    <div id="provider-picker" className="provider-picker" role="dialog" aria-label="Choose an AI for the new instance">
       <p className="provider-picker__title">Add an instance</p>
       {groups.map((group, g) => (
         <section key={group.tier} className="provider-picker__group">

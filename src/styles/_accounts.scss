@@ -89,25 +89,77 @@
     padding: 2px 6px;
   }
 
-  .row-actions {
-    display: flex;
-    gap: 2px;
-    padding: 0 4px 3px 52px;
+  > .more {
+    position: absolute;
+    top: 5px;
+    right: 4px;
+    z-index: 2;
+    width: 26px;
+    height: 26px;
+    min-width: 26px;
+    min-height: 26px;
     opacity: 0;
-    max-height: 0;
-    overflow: hidden;
-    transition: opacity $fast $ease, max-height $fast $ease;
+  }
 
-    button {
-      font-size: 11px;
+  &:hover > .more,
+  &:focus-within > .more,
+  &.active > .more,
+  > .more[aria-expanded="true"] {
+    opacity: 1;
+  }
+
+  .options-menu {
+    position: absolute;
+    z-index: 5;
+    top: 34px;
+    right: 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    width: 190px;
+    padding: 7px;
+    border: 1px solid $line-strong;
+    border-radius: $radius;
+    background: $surface-2;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+
+    > button {
+      justify-content: flex-start;
+      width: 100%;
+      border-color: transparent;
+      text-align: left;
+      font-size: 12px;
+    }
+
+    .danger {
+      color: $bad;
+      border-color: rgba($bad, 0.35);
     }
   }
 
-  &:hover .row-actions,
-  &:focus-within .row-actions,
-  &.active .row-actions {
-    opacity: 1;
-    max-height: 36px;
+  .color-options {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 5px;
+    padding: 6px 4px;
+    border-top: 1px solid $line;
+    border-bottom: 1px solid $line;
+  }
+
+  .color-swatch {
+    width: 20px;
+    height: 20px;
+    min-width: 20px;
+    min-height: 20px;
+    padding: 0;
+    border: 2px solid rgba(255, 255, 255, 0.18);
+    border-radius: 50%;
+    background: hue(55%, 30%);
+
+    &:hover:not(:disabled),
+    &.selected {
+      border-color: $text;
+    }
   }
 
   &.busy .avatar {

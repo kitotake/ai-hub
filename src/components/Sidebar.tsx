@@ -39,20 +39,32 @@ export function Sidebar({ hub, snap }: Props) {
 
       <nav className="scroll">
         <AccountList hub={hub} accounts={snap.accounts} active={snap.active} compact={compact} />
-        <button className="add" onClick={() => setPickingProvider(true)} title="Add instance" aria-label="Add instance">
-          <Icon name="plus" />
-          {!compact && " Add instance"}
-        </button>
-        {pickingProvider && (
-          <ProviderPicker
-            busy={hub.pending !== null}
-            onClose={() => setPickingProvider(false)}
-            onPick={(provider: ProviderId) => {
-              setPickingProvider(false);
-              void hub.create(provider);
+        <div className="add-wrap">
+          <button
+            className="add"
+            onClick={() => {
+              if (compact) void hub.setCompact(false);
+              setPickingProvider((open) => !open);
             }}
-          />
-        )}
+            title="Add instance"
+            aria-label="Add instance"
+            aria-expanded={pickingProvider}
+            aria-controls="provider-picker"
+          >
+            <Icon name="plus" />
+            {!compact && " Add instance"}
+          </button>
+          {pickingProvider && (
+            <ProviderPicker
+              busy={hub.pending !== null}
+              onClose={() => setPickingProvider(false)}
+              onPick={(provider: ProviderId) => {
+                setPickingProvider(false);
+                void hub.create(provider);
+              }}
+            />
+          )}
+        </div>
       </nav>
 
       {compact ? (

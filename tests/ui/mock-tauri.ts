@@ -117,7 +117,11 @@ function needLoaded(id: string) {
 }
 function startLoad(id: string) {
   setPage(id, "loading");
-  if (ctl.autoReady) setTimeout(() => setPage(id, "ready", PROVIDER_HOSTS[need(id).provider], 180 + Math.floor(Math.random() * 50)), 200);
+  if (ctl.autoReady) setTimeout(() => {
+    const account = st.accounts.find((candidate) => candidate.id === id);
+    if (!account || !st.loaded.includes(id)) return;
+    setPage(id, "ready", PROVIDER_HOSTS[account.provider], 180 + Math.floor(Math.random() * 50));
+  }, 200);
 }
 
 async function handle(cmd: string, a: Record<string, any>): Promise<unknown> {
@@ -134,6 +138,16 @@ async function handle(cmd: string, a: Record<string, any>): Promise<unknown> {
     }
     case "rename_account": { const acc = need(a.id); acc.name = normalizeName(a.name); return snapshot(); }
     case "set_account_color": { need(a.id).hue = a.hue % 360; return snapshot(); }
+    case "move_account": {
+      const index = st.accounts.findIndex((account) => account.id === a.id);
+      if (index < 0) throw "Unknown instance.";
+      if (a.direction !== -1 && a.direction !== 1) throw "Move direction must be -1 or 1.";
+      const adjacent = index + a.direction;
+      if (adjacent >= 0 && adjacent < st.accounts.length) {
+        [st.accounts[index], st.accounts[adjacent]] = [st.accounts[adjacent], st.accounts[index]];
+      }
+      return snapshot();
+    }
     case "select_account": {
       need(a.id);
       for (const id of [...st.loaded]) {

@@ -28,8 +28,23 @@ pub fn sidebar_width(compact: bool) -> f64 {
     }
 }
 
-/// True when `host` is `domain` or a sub-domain of it (dot boundary, case-insensitive).
-/// Only the host is ever sent to the UI or logged: paths/queries/fragments can hold tokens.
+pub fn swap_adjacent<T>(items: &mut [T], index: usize, direction: i8) -> Result<bool, String> {
+    if index >= items.len() {
+        return Err("Unknown instance.".to_string());
+    }
+    let adjacent = match direction {
+        -1 => index.checked_sub(1),
+        1 => index.checked_add(1).filter(|next| *next < items.len()),
+        _ => return Err("Move direction must be -1 or 1.".to_string()),
+    };
+    let Some(adjacent) = adjacent else {
+        return Ok(false);
+    };
+    items.swap(index, adjacent);
+    Ok(true)
+}
+
+/// Redacts paths, queries, and fragments by returning only the host.
 pub fn redact(url: &Url) -> String {
     url.host_str().unwrap_or("").to_string()
 }
@@ -105,5 +120,18 @@ mod tests {
         let third = next_hue(&[first, second]);
         assert!(circular_distance(third, first) >= 80 && circular_distance(third, second) >= 80);
         assert!(next_hue(&[359, 719]) < 360); // tolerates out-of-range input
+    }
+
+    #[test]
+    fn adjacent_move_swaps_once_and_leaves_edges_unchanged() {
+        let mut items = vec!["first", "second", "third"];
+        assert!(swap_adjacent(&mut items, 1, -1).unwrap());
+        assert_eq!(items, ["second", "first", "third"]);
+        assert!(swap_adjacent(&mut items, 1, 1).unwrap());
+        assert_eq!(items, ["second", "third", "first"]);
+        assert!(!swap_adjacent(&mut items, 0, -1).unwrap());
+        assert!(!swap_adjacent(&mut items, 2, 1).unwrap());
+        assert!(swap_adjacent(&mut items, 0, 0).is_err());
+        assert!(swap_adjacent(&mut items, 3, 1).is_err());
     }
 }

@@ -59,6 +59,7 @@ export const api = {
   create: (name: string, provider: ProviderId) => invoke<Snapshot>("create_account", { name, provider }),
   rename: (id: string, name: string) => invoke<Snapshot>("rename_account", { id, name }),
   setColor: (id: string, hue: number) => invoke<Snapshot>("set_account_color", { id, hue }),
+  move: (id: string, direction: -1 | 1) => invoke<Snapshot>("move_account", { id, direction }),
   select: (id: string) => invoke<Snapshot>("select_account", { id }),
   reload: (id: string) => invoke<Snapshot>("reload_account", { id }),
   home: (id: string) => invoke<Snapshot>("home_account", { id }),

@@ -46,13 +46,18 @@
 
   .add {
     width: 100%;
-    margin-top: 6px;
+    margin-top: 0;
     border-style: dashed;
     color: $muted;
 
     &:hover:not(:disabled) {
       color: $text;
     }
+  }
+
+  .add-wrap {
+    position: relative;
+    margin-top: 6px;
   }
 
   > footer {
@@ -81,6 +86,10 @@
 
     .add {
       padding: 6px 0;
+    }
+
+    .add-wrap {
+      margin-top: 6px;
     }
 
     > footer.quick {

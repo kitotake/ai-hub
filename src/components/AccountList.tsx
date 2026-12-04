@@ -44,18 +44,21 @@ export function AccountList({ hub, accounts, active, compact }: Props) {
 
   return (
     <ul className="accounts" ref={listRef} onKeyDown={onKeyDown} aria-label="AI instances">
-      {accounts.map((a) => (
+      {accounts.map((a, index) => (
         <AccountItem
           key={a.id}
           account={a}
           active={a.id === active}
           compact={compact}
+          canMoveUp={index > 0}
+          canMoveDown={index < accounts.length - 1}
           status={hub.statusOf(a.id)}
           loaded={hub.isLoaded(a.id)}
           busy={hub.pending === a.id}
           onSelect={() => void hub.select(a.id)}
           onRename={(name) => hub.rename(a.id, name)}
-          onRecolor={() => void hub.recolor(a.id, a.hue)}
+          onRecolor={(hue) => void hub.recolor(a.id, hue)}
+          onMove={(direction) => void hub.move(a.id, direction)}
           onDelete={() => void hub.remove(a.id)}
         />
       ))}

@@ -39,7 +39,11 @@ async function scenario(fn, { width = 260, height = 800, clock = false, preFail,
   try {
     await fn(page, {
       row: (name) => page.locator("li.account", { hasText: name }),
-      reveal: async (name) => { await page.locator("li.account", { hasText: name }).hover(); await page.waitForTimeout(220); },
+      reveal: async (name) => {
+        const row = page.locator("li.account", { hasText: name });
+        await row.hover();
+        await row.getByRole("button", { name: `More options for ${name}` }).click();
+      },
       calls: () => page.evaluate(() => window.__mock.calls.map((c) => c.cmd)),
       lastCall: (cmd) => page.evaluate((c) => window.__mock.calls.filter((x) => x.cmd === c).at(-1)?.args, cmd),
       mock: (f, arg) => page.evaluate(f, arg),
@@ -148,6 +152,32 @@ test("U7 add instance creates, names it without collision and selects it", () =>
     const names = await page.locator("li.account .name").allInnerTexts();
     assert.equal(new Set(names).size, names.length, `duplicate names: ${names}`);
     assert.ok(names.includes("Claude 1"));
+  }));
+
+test("instance options reorder accounts and set a chosen colour", () =>
+  scenario(async (page, h) => {
+    await h.reveal("Claude 2");
+    await page.getByRole("button", { name: "Move up", exact: true }).click();
+    await page.waitForFunction(() => document.querySelector("li.account .name").textContent === "Claude 2");
+    assert.deepEqual(await page.locator("li.account .name").allInnerTexts(), ["Claude 2", "Claude 1"]);
+    assert.deepEqual(await h.lastCall("move_account"), {
+      id: "00000000-0000-4000-8000-000000000002",
+      direction: -1,
+    });
+
+    await h.reveal("Claude 2");
+    await page.getByRole("button", { name: "Set Claude 2 color to Teal" }).click();
+    assert.deepEqual(await h.lastCall("set_account_color"), {
+      id: "00000000-0000-4000-8000-000000000002",
+      hue: 180,
+    });
+    assert.equal(
+      await h.row("Claude 2").locator(".avatar").evaluate((el) => el.style.getPropertyValue("--hue")),
+      "180",
+    );
+
+    await h.reveal("Claude 2");
+    assert.ok(await page.getByRole("button", { name: "Move up", exact: true }).isDisabled());
   }));
 
 test("U8 compact rail: avatars only, errors still surface, expand restores", () =>

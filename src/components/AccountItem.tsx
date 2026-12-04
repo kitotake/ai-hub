@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { Account } from "../api";
 import { initial, type StatusView } from "../lib/format";
 import { providerName } from "../providers";
@@ -8,24 +8,56 @@ interface Props {
   account: Account;
   active: boolean;
   compact: boolean;
+  canMoveUp: boolean;
+  canMoveDown: boolean;
   status: StatusView;
   loaded: boolean;
   busy: boolean;
   onSelect: () => void;
   /** Resolves true when the backend accepted the new name. */
   onRename: (name: string) => Promise<boolean>;
-  onRecolor: () => void;
+  onRecolor: (hue: number) => void;
+  onMove: (direction: -1 | 1) => void;
   onDelete: () => void;
 }
 
 const CONFIRM_MS = 4000;
+const COLOR_OPTIONS = [
+  { label: "Red", hue: 0 },
+  { label: "Orange", hue: 30 },
+  { label: "Yellow", hue: 60 },
+  { label: "Lime", hue: 90 },
+  { label: "Green", hue: 120 },
+  { label: "Mint", hue: 150 },
+  { label: "Teal", hue: 180 },
+  { label: "Sky", hue: 210 },
+  { label: "Blue", hue: 240 },
+  { label: "Violet", hue: 270 },
+  { label: "Purple", hue: 300 },
+  { label: "Pink", hue: 330 },
+] as const;
 
-const hueVars = (hue: number): CSSProperties => ({ "--hue": hue }) as unknown as CSSProperties;
+const hueVars = (hue: number): CSSProperties & { "--hue": number } => ({ "--hue": hue });
 
-export function AccountItem({ account, active, compact, status, loaded, busy, onSelect, onRename, onRecolor, onDelete }: Props) {
+export function AccountItem({
+  account,
+  active,
+  compact,
+  canMoveUp,
+  canMoveDown,
+  status,
+  loaded,
+  busy,
+  onSelect,
+  onRename,
+  onRecolor,
+  onMove,
+  onDelete,
+}: Props) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(account.name);
   const [confirming, setConfirming] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const cancelled = useRef(false);
   const rowRef = useRef<HTMLLIElement>(null);
@@ -48,9 +80,32 @@ export function AccountItem({ account, active, compact, status, loaded, busy, on
     return () => window.clearTimeout(t);
   }, [confirming]);
 
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setMenuOpen(false);
+        setConfirming(false);
+      }
+    };
+    const closeOnOutsideClick = (event: PointerEvent) => {
+      if (event.target instanceof Node && !rowRef.current?.contains(event.target)) {
+        setMenuOpen(false);
+        setConfirming(false);
+      }
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    document.addEventListener("pointerdown", closeOnOutsideClick);
+    return () => {
+      window.removeEventListener("keydown", closeOnEscape);
+      document.removeEventListener("pointerdown", closeOnOutsideClick);
+    };
+  }, [menuOpen]);
+
   const startEdit = () => {
     cancelled.current = false;
     setDraft(account.name);
+    setMenuOpen(false);
     setEditing(true);
   };
 
@@ -64,7 +119,7 @@ export function AccountItem({ account, active, compact, status, loaded, busy, on
     setEditing(false);
   };
 
-  const onEditKey = (e: KeyboardEvent<HTMLInputElement>) => {
+  const onEditKey = (e: ReactKeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter") void commit();
     if (e.key === "Escape") {
       cancelled.current = true;
@@ -109,7 +164,16 @@ export function AccountItem({ account, active, compact, status, loaded, busy, on
           />
         </div>
       ) : (
-        <button className="pick" onClick={onSelect} disabled={busy} title={title} aria-current={active ? "true" : undefined}>
+        <button
+          className="pick"
+          onClick={() => {
+            setMenuOpen(false);
+            onSelect();
+          }}
+          disabled={busy}
+          title={title}
+          aria-current={active ? "true" : undefined}
+        >
           {avatar}
           <span className="text">
             <span className="name">{account.name}</span>
@@ -120,36 +184,71 @@ export function AccountItem({ account, active, compact, status, loaded, busy, on
       )}
 
       {!editing && (
-        <div className="row-actions">
-          <button className="icon" onClick={startEdit} title="Rename" aria-label={`Rename ${account.name}`}>
-            <Icon name="pencil" size={14} />
+        <>
+          <button
+            type="button"
+            className="icon more"
+            onClick={() => setMenuOpen((open) => !open)}
+            title={`Options for ${account.name}`}
+            aria-label={`More options for ${account.name}`}
+            aria-expanded={menuOpen}
+            aria-controls={`account-options-${account.id}`}
+          >
+            <Icon name="more" size={16} />
           </button>
-          <button className="icon" onClick={onRecolor} title="Change colour" aria-label={`Change colour of ${account.name}`}>
-            <Icon name="palette" size={14} />
-          </button>
-          {confirming ? (
-            <button
-              className="icon danger confirm"
-              onClick={() => {
-                setConfirming(false);
-                onDelete();
-              }}
-              title="Click again to delete this instance and its saved session"
-              aria-label={`Confirm deletion of ${account.name}`}
-            >
-              <Icon name="check" size={14} /> Delete?
-            </button>
-          ) : (
-            <button
-              className="icon"
-              onClick={() => setConfirming(true)}
-              title="Delete instance and its saved session"
-              aria-label={`Delete ${account.name}`}
-            >
-              <Icon name="trash" size={14} />
-            </button>
+          {menuOpen && (
+            <div className="options-menu" id={`account-options-${account.id}`} role="group" aria-label={`Options for ${account.name}`}>
+              <button type="button" onClick={startEdit} aria-label={`Rename ${account.name}`}>
+                <Icon name="pencil" size={14} /> Rename
+              </button>
+              <button type="button" onClick={() => { setMenuOpen(false); onMove(-1); }} disabled={!canMoveUp || busy}>
+                Move up
+              </button>
+              <button type="button" onClick={() => { setMenuOpen(false); onMove(1); }} disabled={!canMoveDown || busy}>
+                Move down
+              </button>
+              <div className="color-options" role="group" aria-label={`Color for ${account.name}`}>
+                {COLOR_OPTIONS.map((color) => (
+                  <button
+                    key={color.hue}
+                    type="button"
+                    className={`color-swatch${account.hue === color.hue ? " selected" : ""}`}
+                    style={hueVars(color.hue)}
+                    onClick={() => { setMenuOpen(false); onRecolor(color.hue); }}
+                    title={color.label}
+                    aria-label={`Set ${account.name} color to ${color.label}`}
+                    aria-pressed={account.hue === color.hue}
+                  />
+                ))}
+              </div>
+              {confirming ? (
+                <button
+                  type="button"
+                  className="danger confirm"
+                  onClick={() => {
+                    setConfirming(false);
+                    setMenuOpen(false);
+                    onDelete();
+                  }}
+                  title="Delete this instance and its saved session"
+                  aria-label={`Confirm deletion of ${account.name}`}
+                >
+                  <Icon name="check" size={14} /> Delete?
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="danger"
+                  onClick={() => setConfirming(true)}
+                  title="Delete instance and its saved session"
+                  aria-label={`Delete ${account.name}`}
+                >
+                  <Icon name="trash" size={14} /> Delete
+                </button>
+              )}
+            </div>
           )}
-        </div>
+        </>
       )}
     </li>
   );

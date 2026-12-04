@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, onNotice, onPageState, type PageState, type Snapshot } from "../api";
-import { describe, HUE_STEP, toMessage, type StatusView } from "../lib/format";
+import { describe, toMessage, type StatusView } from "../lib/format";
 import { createPendingTracker, createRevisionGate } from "./revision";
 import { nextProviderName, type ProviderId } from "../providers";
 
@@ -23,6 +23,7 @@ export interface Hub {
   create: (provider: ProviderId) => Promise<void>;
   rename: (id: string, name: string) => Promise<boolean>;
   recolor: (id: string, hue: number) => Promise<void>;
+  move: (id: string, direction: -1 | 1) => Promise<void>;
   remove: (id: string) => Promise<void>;
   reload: (id: string) => Promise<void>;
   home: (id: string) => Promise<void>;
@@ -152,7 +153,12 @@ export function useHub(): Hub {
   const rename = useCallback(async (id: string, name: string) => (await act(() => api.rename(id, name))) !== null, [act]);
 
   const recolor = useCallback(
-    async (id: string, hue: number) => void (await act(() => api.setColor(id, (hue + HUE_STEP) % 360))),
+    async (id: string, hue: number) => void (await act(() => api.setColor(id, hue))),
+    [act],
+  );
+
+  const move = useCallback(
+    async (id: string, direction: -1 | 1) => void (await act(() => api.move(id, direction))),
     [act],
   );
 
@@ -233,6 +239,7 @@ export function useHub(): Hub {
     create,
     rename,
     recolor,
+    move,
     remove,
     reload,
     home,

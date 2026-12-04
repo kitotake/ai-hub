@@ -13,7 +13,7 @@ no credential storage, no automated login, no user-agent spoofing.
 | Area | Implemented |
 |---|---|
 | Window | One native window. Fixed-width React sidebar (260 px, or a 68 px icon rail) + one content webview per instance. Layout follows resize, minimise and DPI change. |
-| Instances | Create, rename (inline), recolour, delete (two-step confirm). Max 20. Names are validated (trimmed, 40 chars). Colours are chosen to stay distinct. |
+| Instances | Create, rename (inline), recolour from a palette, reorder, delete (two-step confirm). Max 20. Names are validated (trimmed, 40 chars). Automatic colours are spread out; palette colours are user-selected. |
 | Isolation | Every instance = its own WebView2 profile, id = the account UUID. Remote pages get **no Tauri IPC** (the capability only targets the local `ui` webview). |
 | Persistence | `state.json` (serialized atomic writes, `.bak` backup, corrupt-file copy, and v1 `accounts.json` migration). An unreadable file stops startup instead of silently creating accounts. |
 | Switching | Other instances are hidden (`hide`) or closed depending on the unload policy; focus goes to the page so you can type immediately. Concurrent switches are serialised, stale snapshots are ignored, and the janitor never unloads the active instance. |
@@ -124,7 +124,7 @@ settings and `metrics.log` in `%APPDATA%\dev.aihub\`, WebView2 data in `%LOCALAP
 
 1. Click an instance: its selected provider loads in its own profile. Sign in once; the session persists.
 2. Click another: it appears in the same window. Hidden instances keep their page state (default policy).
-3. Hover/focus an instance for Rename, Colour and Delete. Delete asks for a second click (expires in 4 s).
+3. Open an instance's options menu for Rename, Colour, Move up/down and Delete. Delete asks for a second click (expires in 4 s).
 4. Collapse the sidebar with the panel button for an icon rail.
 5. Email sign-in: if the emailed link opens in your normal browser, copy it and paste it into the
    "Paste a provider link" box of the right instance.

@@ -804,6 +804,23 @@ async fn set_account_color(app: AppHandle, id: String, hue: u16) -> Result<Snaps
 }
 
 #[tauri::command]
+async fn move_account(app: AppHandle, id: String, direction: i8) -> Result<Snapshot, String> {
+    let st = app.state::<Store>();
+    let changed = {
+        let mut g = lock(&st.inner);
+        let index = g
+            .data
+            .accounts
+            .iter()
+            .position(|account| account.id == id)
+            .ok_or_else(|| "Unknown instance.".to_string())?;
+        logic::swap_adjacent(&mut g.data.accounts, index, direction)?
+    };
+    let notice = if changed { st.persist().err() } else { None };
+    Ok(snapshot(&app, notice))
+}
+
+#[tauri::command]
 async fn select_account(app: AppHandle, id: String) -> Result<Snapshot, String> {
     let started = Instant::now();
     let save_error = {
@@ -1325,6 +1342,7 @@ fn main() {
             create_account,
             rename_account,
             set_account_color,
+            move_account,
             select_account,
             reload_account,
             home_account,
