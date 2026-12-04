@@ -57,7 +57,7 @@ test("U1 initial render: two idle instances, nothing active", () =>
     assert.equal(await page.locator("li.account").count(), 2);
     assert.equal(await page.locator("li.account.active").count(), 0);
     assert.equal(await page.getByText("Not loaded").count(), 2);
-    assert.ok(await page.getByText("Select an instance to load claude.ai.").isVisible());
+    assert.ok(await page.getByText("Select an instance to load its AI service.").isVisible());
     await h.shot("u1-initial");
   }));
 
@@ -128,12 +128,13 @@ test("U6 delete needs a second click, confirmation expires after 4 s, then delet
     await page.getByRole("button", { name: "Confirm deletion of Claude 1" }).click();
     await page.waitForFunction(() => document.querySelectorAll("li.account").length === 1);
     assert.equal(await page.locator("li.account.active").count(), 0, "deleting the active instance clears the selection");
-    assert.ok(await page.getByText("Select an instance to load claude.ai.").isVisible());
+    assert.ok(await page.getByText("Select an instance to load its AI service.").isVisible());
   }, { clock: true }));
 
 test("U7 add instance creates, names it without collision and selects it", () =>
   scenario(async (page, h) => {
     await page.getByRole("button", { name: "Add instance" }).click();
+    await page.getByRole("button", { name: "Claude", exact: true }).click();
     await page.waitForFunction(() => document.querySelectorAll("li.account").length === 3);
     assert.ok(await h.row("Claude 3").evaluate((el) => el.classList.contains("active")));
     // delete #1 then add: the gap is reused ("Claude 1"), no duplicate name
@@ -142,6 +143,7 @@ test("U7 add instance creates, names it without collision and selects it", () =>
     await page.getByRole("button", { name: "Confirm deletion of Claude 1" }).click();
     await page.waitForFunction(() => document.querySelectorAll("li.account").length === 2);
     await page.getByRole("button", { name: "Add instance" }).click();
+    await page.getByRole("button", { name: "Claude", exact: true }).click();
     await page.waitForFunction(() => document.querySelectorAll("li.account").length === 3);
     const names = await page.locator("li.account .name").allInnerTexts();
     assert.equal(new Set(names).size, names.length, `duplicate names: ${names}`);
@@ -163,18 +165,18 @@ test("U8 compact rail: avatars only, errors still surface, expand restores", () 
     assert.equal(await alert.getAttribute("title"), "Reload exploded.");
     await alert.click();
     assert.equal(await page.locator(".quick .alert").count(), 0);
-    await page.getByRole("button", { name: "Claude 2: Not loaded" }).click();
+    await page.getByRole("button", { name: /^Claude 2/ }).click();
     await page.locator("li.account.compact.active").waitFor();
     await page.getByRole("button", { name: "Expand sidebar" }).click();
     await page.locator(".sidebar:not(.compact)").waitFor();
     assert.equal(page.viewportSize().width, 260);
   }));
 
-test("U9 pasted links: only https claude.ai links are accepted", () =>
+test("U9 pasted links: only https links for the selected provider are accepted", () =>
   scenario(async (page, h) => {
     await h.row("Claude 1").locator(".pick").click();
     await page.locator(".pill", { hasText: "claude.ai loaded" }).waitFor();
-    const box = page.getByLabel("Open a claude.ai link inside this instance");
+    const box = page.getByLabel("Open a Claude link inside this instance");
     for (const [bad, expected] of [
       ["http://claude.ai/x", "Only https"],
       ["https://evil.example.com/", "Only claude.ai"],
@@ -190,9 +192,20 @@ test("U9 pasted links: only https claude.ai links are accepted", () =>
     }
     await box.fill("https://claude.ai/magic-link#abc123");
     await box.press("Enter");
-    await page.waitForFunction(() => document.querySelector('input[aria-label^="Open a claude.ai"]').value === "");
+    await page.waitForFunction(() => document.querySelector('input[aria-label^="Open a Claude"]').value === "");
     assert.equal((await h.lastCall("navigate_account")).url, "https://claude.ai/magic-link#abc123");
     assert.ok(await page.getByRole("button", { name: "Open link in this instance" }).isDisabled());
+  }));
+
+test("provider picker creates a ChatGPT instance with provider-specific state", () =>
+  scenario(async (page, h) => {
+    await page.getByRole("button", { name: "Add instance" }).click();
+    await page.getByRole("button", { name: "ChatGPT", exact: true }).click();
+    await h.row("ChatGPT 1").waitFor();
+    assert.deepEqual(await h.lastCall("create_account"), { name: "ChatGPT 1", provider: "chatgpt" });
+    assert.equal(await h.row("ChatGPT 1").locator(".provider").innerText(), "ChatGPT");
+    await h.row("ChatGPT 1").locator(".pick").click();
+    await page.locator(".pill", { hasText: "chatgpt.com loaded" }).waitFor();
   }));
 
 test("U10 a page that keeps loading is reported as slow after 20 s", () =>
@@ -358,9 +371,11 @@ test("U20 at the 20-instance limit the list scrolls, the footer stays, and the 2
     const add = page.getByRole("button", { name: "Add instance" });
     for (let i = 3; i <= 20; i += 1) {
       await add.click();
+      await page.getByRole("button", { name: "Claude", exact: true }).click();
       await page.waitForFunction((n) => document.querySelectorAll("li.account").length === n, i);
     }
     await add.click();
+    await page.getByRole("button", { name: "Claude", exact: true }).click();
     await page.getByRole("alert").filter({ hasText: "Limit reached" }).waitFor();
     assert.equal(await page.locator("li.account").count(), 20);
     const m = await page.evaluate(() => {

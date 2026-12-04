@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, onNotice, onPageState, type PageState, type Snapshot } from "../api";
-import { describe, HUE_STEP, nextName, toMessage, type StatusView } from "../lib/format";
+import { describe, HUE_STEP, toMessage, type StatusView } from "../lib/format";
 import { createPendingTracker, createRevisionGate } from "./revision";
+import { nextProviderName, type ProviderId } from "../providers";
 
 const NOTICE_MS = 10_000;
 
@@ -19,7 +20,7 @@ export interface Hub {
   dismissError: () => void;
   dismissNotice: () => void;
   select: (id: string) => Promise<void>;
-  create: () => Promise<void>;
+  create: (provider: ProviderId) => Promise<void>;
   rename: (id: string, name: string) => Promise<boolean>;
   recolor: (id: string, hue: number) => Promise<void>;
   remove: (id: string) => Promise<void>;
@@ -142,9 +143,9 @@ export function useHub(): Hub {
 
   const select = useCallback(async (id: string) => void (await act(() => api.select(id), id)), [act]);
 
-  const create = useCallback(async () => {
+  const create = useCallback(async (provider: ProviderId) => {
     const names = snap?.accounts ?? [];
-    const s = await act(() => api.create(nextName(names)));
+    const s = await act(() => api.create(nextProviderName(provider, names.map((account) => account.name)), provider));
     if (s?.created) await act(() => api.select(s.created as string), s.created);
   }, [act, snap]);
 

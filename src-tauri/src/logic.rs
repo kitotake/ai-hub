@@ -1,9 +1,9 @@
 //! Pure helpers: no Tauri runtime needed, so they run under plain `cargo test`.
+use ai_hub_logic::{check_navigable, Provider};
 use tauri::Url;
 
 pub const SIDEBAR_FULL: f64 = 260.0;
 pub const SIDEBAR_COMPACT: f64 = 68.0;
-pub const HOME: &str = "https://claude.ai/";
 pub const MAX_ACCOUNTS: usize = 20;
 pub const DEFAULT_WINDOW: (f64, f64) = (1280.0, 820.0);
 pub const MIN_WINDOW: (f64, f64) = (720.0, 480.0);
@@ -29,56 +29,15 @@ pub fn sidebar_width(compact: bool) -> f64 {
 }
 
 /// True when `host` is `domain` or a sub-domain of it (dot boundary, case-insensitive).
-pub fn host_matches(host: &str, domain: &str) -> bool {
-    let host = host.trim_end_matches('.').to_ascii_lowercase();
-    host == domain || host.ends_with(&format!(".{domain}"))
-}
-
-pub fn is_claude_host(host: &str) -> bool {
-    ["claude.ai", "claude.com", "anthropic.com"]
-        .iter()
-        .any(|d| host_matches(host, d))
-}
-
-/// Coarse location of a page. This is NOT proof of authentication.
-pub fn classify(url: &Url) -> &'static str {
-    match url.scheme() {
-        "https" | "http" => {}
-        "about" => return "other",
-        _ => return "error", // e.g. WebView2 error pages (chrome-error://). Heuristic.
-    }
-    let host = url.host_str().unwrap_or("");
-    if host_matches(host, "google.com") {
-        "google"
-    } else if host_matches(host, "claude.ai") {
-        if url.path().starts_with("/login") {
-            "login"
-        } else {
-            "ready"
-        }
-    } else {
-        "other"
-    }
-}
-
 /// Only the host is ever sent to the UI or logged: paths/queries/fragments can hold tokens.
 pub fn redact(url: &Url) -> String {
     url.host_str().unwrap_or("").to_string()
 }
 
 /// Validates a link the user pastes to open inside an instance (e.g. an email sign-in link).
-pub fn parse_navigable(input: &str) -> Result<Url, String> {
+pub fn parse_navigable(input: &str, provider: &Provider) -> Result<Url, String> {
     let url = Url::parse(input.trim()).map_err(|e| format!("Invalid URL: {e}"))?;
-    if url.scheme() != "https" {
-        return Err("Only https:// links are accepted.".into());
-    }
-    match url.host_str() {
-        Some(h) if is_claude_host(h) => Ok(url),
-        _ => Err(
-            "Only claude.ai, claude.com or anthropic.com links can be opened inside an instance."
-                .into(),
-        ),
-    }
+    check_navigable(provider, url)
 }
 
 fn circular_distance(a: u16, b: u16) -> u16 {
@@ -112,28 +71,6 @@ mod tests {
     }
 
     #[test]
-    fn host_matching_respects_dot_boundary() {
-        assert!(host_matches("claude.ai", "claude.ai"));
-        assert!(host_matches("www.claude.ai", "claude.ai"));
-        assert!(host_matches("CLAUDE.AI.", "claude.ai"));
-        assert!(!host_matches("evilclaude.ai", "claude.ai"));
-        assert!(!host_matches("claude.ai.evil.com", "claude.ai"));
-    }
-
-    #[test]
-    fn classify_pages() {
-        assert_eq!(classify(&u("https://claude.ai/login")), "login");
-        assert_eq!(classify(&u("https://claude.ai/new")), "ready");
-        assert_eq!(
-            classify(&u("https://accounts.google.com/o/oauth2/v2/auth")),
-            "google"
-        );
-        assert_eq!(classify(&u("https://example.com/")), "other");
-        assert_eq!(classify(&u("about:blank")), "other");
-        assert_eq!(classify(&u("chrome-error://chromewebdata/")), "error");
-    }
-
-    #[test]
     fn redaction_keeps_only_host() {
         assert_eq!(
             redact(&u("https://claude.ai/magic/abc?token=secret#frag")),
@@ -143,11 +80,12 @@ mod tests {
 
     #[test]
     fn pasted_links_are_validated() {
-        assert!(parse_navigable(" https://claude.ai/magic-link#abc ").is_ok());
-        assert!(parse_navigable("http://claude.ai/").is_err());
-        assert!(parse_navigable("https://claude.ai.evil.com/").is_err());
-        assert!(parse_navigable("javascript:alert(1)").is_err());
-        assert!(parse_navigable("not a url").is_err());
+        let claude = ai_hub_logic::provider_or_default("claude");
+        assert!(parse_navigable(" https://claude.ai/magic-link#abc ", claude).is_ok());
+        assert!(parse_navigable("http://claude.ai/", claude).is_err());
+        assert!(parse_navigable("https://claude.ai.evil.com/", claude).is_err());
+        assert!(parse_navigable("javascript:alert(1)", claude).is_err());
+        assert!(parse_navigable("not a url", claude).is_err());
     }
 
     #[test]

@@ -1,11 +1,11 @@
 # AI Hub (Windows) - v0.0.2
 
-One native window, one React sidebar, and one **child WebView2 per Claude instance**, each in its own
-WebView2 **named profile** (`profile_identifier`). Official `claude.ai` website only: no API, no iframe,
+One native window, one React sidebar, and one **child WebView2 per AI instance**, each in its own
+WebView2 **named profile** (`profile_identifier`). The app opens provider websites only: no API, no iframe,
 no credential storage, no automated login, no user-agent spoofing.
 
 > **Honest status.** Rust compilation/tests and the UI suite have been run on Windows. The UI tests use
-> a mock backend; real Claude/WebView2 sign-in, session restoration and download behavior still need
+> a mock backend; real provider/WebView2 sign-in, session restoration and download behavior still need
 > manual verification.
 
 ## 1. What it does
@@ -19,8 +19,9 @@ no credential storage, no automated login, no user-agent spoofing.
 | Switching | Other instances are hidden (`hide`) or closed depending on the unload policy; focus goes to the page so you can type immediately. Concurrent switches are serialised, stale snapshots are ignored, and the janitor never unloads the active instance. |
 | Memory policy | Keep hidden (default) / unload after 5 min / after 15 min / immediately. Login survives unloading because it lives in the profile on disk. |
 | Status | Loading indicator, "slow" after 20 s, sign-in/Google/other/error states, last switch time, page load time, live view count. |
-| Auth helpers | **Open in browser** (default browser, separate session). **Paste a claude.ai link** (e.g. an email sign-in link) to open it *inside* the instance, so the session lands in the right profile. Only https links on claude.ai / claude.com / anthropic.com are accepted. |
-| Links / popups | HTTPS links opened by `target=_blank` use the default browser; Google sign-in and non-HTTPS popups are blocked with distinct notices. In-instance navigation allows only `https:`, `http:`, `about:` and `blob:`; hosts are not restricted so sign-in redirects keep working. |
+| Providers | Claude, ChatGPT, Gemini, Perplexity, Copilot, Grok, DeepSeek, Le Chat, Meta AI, Poe and HuggingChat. Each instance retains its provider and opens its home page in an isolated profile. |
+| Auth helpers | **Open in browser** (default browser, separate session). **Paste a provider link** (e.g. an email sign-in link) to open it *inside* the instance, so the session lands in the right profile. Only https links on that provider's allowlisted service domains are accepted. |
+| Links / popups | HTTPS links opened by `target=_blank` use the default browser; Google sign-in and non-HTTPS popups are blocked with distinct notices. In-page navigation allows only `https:`, `http:`, `about:` and `blob:` schemes so sign-in redirects can work. |
 | Privacy | Only the **host** of a page is sent to the UI or logged (paths/queries/fragments can hold sign-in tokens). |
 | Cleanup | Deleting an instance clears its data and deletes its profile (with retries). Maintenance rechecks scanned orphan IDs before deletion, requires a second confirmation, and disables purge when state is degraded. |
 | Persistence notices | A state write failure is shown without falsely reporting that an already-applied action was rolled back. |
@@ -70,7 +71,7 @@ tests/ui/               Playwright UI tests + mock Tauri backend (real React app
 BENCHMARK.ps1           measurements
 ```
 
-Window = `[ ui webview (local React) | acc-<uuid> webview (claude.ai, own profile) ]`.
+Window = `[ ui webview (local React) | acc-<uuid> webview (selected provider, own profile) ]`.
 Tauri APIs used: `profile_identifier` (stable since 2.13, Windows = WebView2 named profile),
 `Window::add_child` / `WebviewBuilder` / `Manager::webviews` (**`unstable` feature**, desktop only).
 
@@ -85,7 +86,7 @@ Tauri APIs used: `profile_identifier` (stable since 2.13, Windows = WebView2 nam
 
 | Concern | Measure | Status |
 |---|---|---|
-| Remote content reaching native APIs | The capability targets only the local `ui` webview; claude.ai pages get **no Tauri IPC**. | By config, not runtime-verified |
+| Remote content reaching native APIs | The capability targets only the local `ui` webview; provider pages get **no Tauri IPC**. | By config, not runtime-verified |
 | Account isolation | One WebView2 named profile per account (UUID). Cookies, storage, cache are never shared. | NOT RUN (T1) |
 | Credentials | No passwords, tokens or cookies are read, stored, logged or sent anywhere. No backend, no network code of our own. | By design (code review) |
 | Sign-in tokens in URLs | Only the host of a page leaves the webview layer (UI, logs). Pasted sign-in links are validated (https + Anthropic hosts) and never logged. | Unit-tested logic (Rust test NOT RUN; UI mock tested) |
@@ -121,12 +122,12 @@ settings and `metrics.log` in `%APPDATA%\dev.aihub\`, WebView2 data in `%LOCALAP
 
 ## 5. Using it
 
-1. Click an instance: claude.ai loads in its own profile. Sign in once; the session persists.
+1. Click an instance: its selected provider loads in its own profile. Sign in once; the session persists.
 2. Click another: it appears in the same window. Hidden instances keep their page state (default policy).
 3. Hover/focus an instance for Rename, Colour and Delete. Delete asks for a second click (expires in 4 s).
 4. Collapse the sidebar with the panel button for an icon rail.
 5. Email sign-in: if the emailed link opens in your normal browser, copy it and paste it into the
-   "Paste a claude.ai link" box of the right instance.
+   "Paste a provider link" box of the right instance.
 6. Google sign-in may be refused inside a WebView (Google's policy). Do not work around it: use email
    sign-in or **Browser** (that session is separate from the instance).
 
@@ -151,8 +152,8 @@ Run in order; record results in section 8. Mark **FAIL** with the exact observat
 | T12 | Deadlock check | Add 5 instances quickly, select each rapidly. | App stays responsive. |
 | T13 | Window size | Resize, close, relaunch. Also hand-edit `state.json` with absurd sizes (e.g. 1, 99999999). | Size restored; absurd values clamped (720x480 min). |
 | T14 | Diagnostics | Maintenance > Copy diagnostics, paste in a text editor. | Report present, no instance names; WebView2 version shown (or `unknown (...)`). |
-| T15 | In-page clipboard | In an instance, use Claude's own Copy button on a reply or code block, then paste elsewhere. | Copy works. If not, see `docs/API-VERIFICATION.md` (`enable_clipboard_access`). |
-| T16 | Downloads | Trigger a file/artifact download from Claude. | Completes with the WebView2 default behaviour and shows a success/failure notice in the sidebar. |
+| T15 | In-page clipboard | In an instance, use the provider's own Copy button on a reply or code block, then paste elsewhere. | Copy works. If not, see `docs/API-VERIFICATION.md` (`enable_clipboard_access`). |
+| T16 | Downloads | Trigger a file/artifact download from the provider. | Completes with the WebView2 default behaviour and shows a success/failure notice in the sidebar. |
 
 ## 7. Troubleshooting
 
@@ -217,10 +218,10 @@ Run in order; record results in section 8. Mark **FAIL** with the exact observat
    (async + by-value `[u8;16]` inferred by analogy) and closure types for `on_new_window` / `on_navigation`.
 2. **`unstable` multiwebview.** Can break on any Tauri minor release; pin the exact version once it works
    (`tauri = "=2.13.x"`). Desktop only.
-3. **Status text lives in the sidebar**: a child webview cannot be overlaid by React, so errors cannot appear over the Claude page.
-4. **Classification is heuristic** (host/path based). "claude.ai loaded" is not proof of being signed in, and a *failed* navigation could be classified as loaded if WebView2 reports the original URL instead of an error page (the page-load event has no success flag). T11 will show which it is; a fix would need an injected in-page probe or another signal.
+3. **Status text lives in the sidebar**: a child webview cannot be overlaid by React, so errors cannot appear over the provider page.
+4. **Classification is heuristic** (provider host/path based). A loaded provider page is not proof of being signed in, and a *failed* navigation could be classified as loaded if WebView2 reports the original URL instead of an error page (the page-load event has no success flag). T11 will show which it is; a fix would need an injected in-page probe or another signal.
 5. **Popups unsupported.** A sign-in flow that needs `window.open` will fail with a visible message.
-6. **Unloading loses an in-progress streamed answer** from view (the conversation stays on claude.ai).
+6. **Unloading loses an in-progress streamed answer** from view (the conversation stays on the provider site).
 7. **No cross-webview keyboard shortcuts** (focus is inside the page; global shortcuts need another plugin).
 8. **Orphan detection** assumes `fetch_profile_identifiers` lists only profiles created via `profile_identifier`; untested.
 9. Window position and maximised state are not persisted (size is); no code signing; no installer (`bundle.active=false`).
@@ -232,7 +233,7 @@ Run in order; record results in section 8. Mark **FAIL** with the exact observat
 - AndroidX WebKit offers `Profile` / `ProfileStore` (separate cookies/storage per profile), but it requires the
   `MULTI_PROFILE` feature on the device's WebView (runtime check) and must be applied before content loads.
 - Google blocks OAuth inside Android WebView by policy: plan on email sign-in in-app; Google via Custom Tab does **not** share the in-app profile.
-- Unverified: whether claude.ai works fully in such profiles; whether profiles survive restarts on all devices. Needs a prototype.
+- Unverified: whether every provider works fully in named profiles; whether profiles survive restarts on all devices. Provider home/auth URLs also need periodic verification.
 - **Recommended Android design:** a native Kotlin app (Activity) with one WebView per profile, the React UI bundled as local
   assets and served by `WebViewAssetLoader` in a separate bottom-bar/drawer WebView, talking to Kotlin through
   `addJavascriptInterface` (same `api.ts` surface behind an adapter). Reused: React UI, account model, `logic` rules (re-implemented in Kotlin). Not reused: the webview layer.

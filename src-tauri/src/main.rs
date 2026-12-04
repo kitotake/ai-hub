@@ -16,12 +16,12 @@ mod compat;
 mod logic;
 
 use ai_hub_logic::{
-    due_ids, nav_scheme_ok, normalize_name, popup_policy, read_state, report_startup_error,
-    PopupAction, ReadOutcome, StateWriter,
+    due_ids, nav_scheme_ok, normalize_name, popup_policy, provider_or_default, read_state,
+    report_startup_error, PopupAction, ReadOutcome, StateWriter, DEFAULT_PROVIDER_ID,
 };
 use logic::{
-    clamp_window_size, classify, next_hue, parse_navigable, redact, sidebar_width, DEFAULT_WINDOW,
-    HOME, MAX_ACCOUNTS, MIN_WINDOW,
+    clamp_window_size, next_hue, parse_navigable, redact, sidebar_width, DEFAULT_WINDOW,
+    MAX_ACCOUNTS, MIN_WINDOW,
 };
 use serde::{Deserialize, Serialize};
 use std::{
@@ -61,6 +61,12 @@ struct Account {
     /// True once a webview was ever created for it (so a profile exists on disk).
     #[serde(default)]
     used: bool,
+    #[serde(default = "default_provider_id")]
+    provider: String,
+}
+
+fn default_provider_id() -> String {
+    DEFAULT_PROVIDER_ID.to_string()
 }
 
 #[derive(Clone, Copy, Serialize, Deserialize)]
@@ -321,6 +327,7 @@ fn sanitize(data: &mut Persisted) {
     for a in data.accounts.iter_mut() {
         a.name = normalize_name(&a.name).unwrap_or_else(|_| "Claude".to_string());
         a.hue %= 360;
+        a.provider = provider_or_default(&a.provider).id.to_string();
     }
     if let Some(active) = &data.active {
         if !data.accounts.iter().any(|a| &a.id == active) {
@@ -405,6 +412,21 @@ fn require_account(app: &AppHandle, id: &str) -> Result<Account, String> {
     found.ok_or_else(|| "Unknown instance.".to_string())
 }
 
+fn provider_for(app: &AppHandle, id: &str) -> &'static ai_hub_logic::Provider {
+    let provider_id = {
+        let st = app.state::<Store>();
+        let provider_id = lock(&st.inner)
+            .data
+            .accounts
+            .iter()
+            .find(|account| account.id == id)
+            .map(|account| account.provider.clone())
+            .unwrap_or_else(|| DEFAULT_PROVIDER_ID.to_string());
+        provider_id
+    };
+    provider_or_default(&provider_id)
+}
+
 fn publish_page(app: &AppHandle, ps: PageState) {
     let st = app.state::<Store>();
     let mut inner = lock(&st.inner);
@@ -479,9 +501,15 @@ fn handle_page_load(app: &AppHandle, id: &str, event: PageLoadEvent, url: &Url) 
     let st = app.state::<Store>();
     let (state, load_ms) = {
         let mut inner = lock(&st.inner);
-        if !inner.data.accounts.iter().any(|account| account.id == id) {
+        let Some(provider_id) = inner
+            .data
+            .accounts
+            .iter()
+            .find(|account| account.id == id)
+            .map(|account| account.provider.clone())
+        else {
             return;
-        }
+        };
         match event {
             PageLoadEvent::Started => {
                 inner.load_started.insert(id.to_string(), Instant::now());
@@ -492,7 +520,10 @@ fn handle_page_load(app: &AppHandle, id: &str, event: PageLoadEvent, url: &Url) 
                     .load_started
                     .remove(id)
                     .map(|started| started.elapsed().as_millis() as u64);
-                (classify(url), elapsed)
+                (
+                    ai_hub_logic::classify_for(provider_or_default(&provider_id), url),
+                    elapsed,
+                )
             }
         }
     };
@@ -566,7 +597,7 @@ fn ensure_webview(app: &AppHandle, id: &str) -> Result<(), String> {
     let bytes = profile_bytes(id)?;
     let (w, h) = geometry(app).unwrap_or(DEFAULT_WINDOW);
     let sb = current_sidebar(app);
-    let home = Url::parse(HOME).map_err(|e| e.to_string())?;
+    let home = Url::parse(provider_for(app, id).home).map_err(|e| e.to_string())?;
 
     publish_page(app, PageState::new(id, "loading", &redact(&home)));
 
@@ -700,8 +731,16 @@ async fn get_state(app: AppHandle) -> Result<Snapshot, String> {
 }
 
 #[tauri::command]
-async fn create_account(app: AppHandle, name: String) -> Result<Snapshot, String> {
+async fn create_account(
+    app: AppHandle,
+    name: String,
+    provider: Option<String>,
+) -> Result<Snapshot, String> {
     let name = normalize_name(&name)?;
+    let provider = match provider.as_deref() {
+        None => provider_or_default(DEFAULT_PROVIDER_ID),
+        Some(id) => ai_hub_logic::provider(id).ok_or("Unknown AI provider.")?,
+    };
     let id = Uuid::new_v4().to_string();
     let save_error;
     {
@@ -718,6 +757,7 @@ async fn create_account(app: AppHandle, name: String) -> Result<Snapshot, String
                 name,
                 hue,
                 used: false,
+                provider: provider.id.to_string(),
             });
         }
         save_error = st.persist().err();
@@ -836,17 +876,17 @@ async fn home_account(app: AppHandle, id: String) -> Result<Snapshot, String> {
     let wv = app
         .get_webview(&label(&id))
         .ok_or_else(|| "This instance is not loaded. Select it first.".to_string())?;
-    let home = Url::parse(HOME).map_err(|e| e.to_string())?;
+    let home = Url::parse(provider_for(&app, &id).home).map_err(|e| e.to_string())?;
     wv.navigate(home)
         .map_err(|e| format!("Navigation failed: {e}"))?;
     Ok(snapshot(&app, None))
 }
 
-/// Opens a pasted claude.ai link (e.g. an email sign-in link) INSIDE the instance's own profile.
+/// Opens a pasted link belonging to this instance's provider in its own profile.
 #[tauri::command]
 async fn navigate_account(app: AppHandle, id: String, url: String) -> Result<Snapshot, String> {
     require_account(&app, &id)?;
-    let target = parse_navigable(&url)?;
+    let target = parse_navigable(&url, provider_for(&app, &id))?;
     let wv = app
         .get_webview(&label(&id))
         .ok_or_else(|| "This instance is not loaded. Select it first.".to_string())?;
@@ -861,7 +901,7 @@ async fn open_external(app: AppHandle, id: String) -> Result<Snapshot, String> {
     let current = app.get_webview(&label(&id)).and_then(|w| w.url().ok());
     let url = match current {
         Some(u) if u.scheme() == "https" => u.to_string(),
-        _ => HOME.to_string(),
+        _ => provider_for(&app, &id).home.to_string(),
     };
     app.opener()
         .open_url(url, None::<&str>)
@@ -1068,9 +1108,10 @@ async fn get_diagnostics(app: AppHandle) -> Result<String, String> {
         let page = pages.get(&a.id);
         let short: String = a.id.chars().take(8).collect();
         lines.push(format!(
-            "#{} id={} hue={} used={} live={} active={} state={} host={} load_ms={}",
+            "#{} id={} provider={} hue={} used={} live={} active={} state={} host={} load_ms={}",
             i + 1,
             short,
+            provider_or_default(&a.provider).id,
             a.hue,
             a.used,
             loaded.contains(&a.id),
@@ -1199,6 +1240,7 @@ fn main() {
                         name: format!("Claude {i}"),
                         hue: next_hue(&hues),
                         used: false,
+                        provider: DEFAULT_PROVIDER_ID.to_string(),
                     });
                 }
             }
@@ -1313,6 +1355,25 @@ mod startup_recovery_tests {
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn older_accounts_default_to_claude_and_unknown_providers_are_sanitized() {
+        let legacy: Account = serde_json::from_str(
+            r#"{"id":"00000000-0000-4000-8000-000000000001","name":"Claude 1","hue":255,"used":true}"#,
+        )
+        .unwrap();
+        assert_eq!(legacy.provider, DEFAULT_PROVIDER_ID);
+
+        let mut data = Persisted {
+            accounts: vec![Account {
+                provider: "unknown".to_string(),
+                ..legacy
+            }],
+            ..Persisted::default()
+        };
+        sanitize(&mut data);
+        assert_eq!(data.accounts[0].provider, DEFAULT_PROVIDER_ID);
     }
 
     #[test]

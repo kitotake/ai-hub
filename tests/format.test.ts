@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import type { PageState } from "../src/api";
 import { describe, formatMs, initial, nextName, SLOW_AFTER_MS, toMessage } from "../src/lib/format.ts";
 
-const page = (state: string) => ({ id: "a", state, host: "claude.ai", load_ms: null }) as never;
-const acc = (name: string) => ({ id: name, name, hue: 0, used: false });
+const page = (state: PageState["state"]): PageState => ({ id: "a", state, host: "claude.ai", load_ms: null });
+const acc = (name: string) => ({ id: name, name, hue: 0, used: false, provider: "claude" as const });
 
 test("an instance without page state is 'not loaded'", () => {
   assert.equal(describe(undefined, undefined, 0).state, "idle");
@@ -17,6 +18,7 @@ test("loading becomes slow only after the threshold", () => {
 
 test("a finished page is never reported slow", () => {
   assert.equal(describe(page("ready"), 0, 10 * SLOW_AFTER_MS).state, "ready");
+  assert.equal(describe({ ...page("ready"), host: "chatgpt.com" }, 0, 10 * SLOW_AFTER_MS).label, "chatgpt.com loaded");
 });
 
 test("error and login map to bad / warn tones", () => {

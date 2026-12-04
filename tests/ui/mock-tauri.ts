@@ -2,7 +2,7 @@
 // It re-implements the *documented behaviour* of the Rust commands; it is not the Rust code, so a
 // green UI test says "the React app behaves correctly against this contract", nothing more.
 type Handler = (e: { payload: unknown }) => void;
-type Account = { id: string; name: string; hue: number; used: boolean };
+type Account = { id: string; name: string; hue: number; used: boolean; provider: string };
 type Page = { id: string; state: string; host: string; load_ms: number | null };
 
 const w = window as unknown as Record<string, any>;
@@ -12,8 +12,8 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const st = {
   startupNotice: ((w.__initialNotice ?? null) as string | null),
   accounts: [
-    { id: "00000000-0000-4000-8000-000000000001", name: "Claude 1", hue: 255, used: false },
-    { id: "00000000-0000-4000-8000-000000000002", name: "Claude 2", hue: 75, used: false },
+    { id: "00000000-0000-4000-8000-000000000001", name: "Claude 1", hue: 255, used: false, provider: "claude" },
+    { id: "00000000-0000-4000-8000-000000000002", name: "Claude 2", hue: 75, used: false, provider: "claude" },
   ] as Account[],
   active: null as string | null,
   unload_after_secs: -1,
@@ -26,11 +26,37 @@ const st = {
   revision: 0,
 };
 const ctl = { autoReady: true, latency: 0, failures: new Map<string, string>(), calls: [] as { cmd: string; args: unknown }[], seq: 3 };
+const PROVIDER_HOSTS: Record<string, string> = {
+  claude: "claude.ai",
+  chatgpt: "chatgpt.com",
+  gemini: "gemini.google.com",
+  perplexity: "perplexity.ai",
+  copilot: "copilot.microsoft.com",
+  grok: "grok.com",
+  deepseek: "deepseek.com",
+  mistral: "chat.mistral.ai",
+  metaai: "meta.ai",
+  poe: "poe.com",
+  huggingchat: "huggingface.co",
+};
+const PROVIDER_ALLOWED_HOSTS: Record<string, string[]> = {
+  claude: ["claude.ai", "claude.com", "anthropic.com"],
+  chatgpt: ["chatgpt.com", "openai.com"],
+  gemini: ["gemini.google.com"],
+  perplexity: ["perplexity.ai"],
+  copilot: ["copilot.microsoft.com"],
+  grok: ["grok.com", "x.ai"],
+  deepseek: ["deepseek.com"],
+  mistral: ["mistral.ai"],
+  metaai: ["meta.ai"],
+  poe: ["poe.com"],
+  huggingchat: ["huggingface.co"],
+};
 
 function emit(event: string, payload: unknown) {
   listeners.get(event)?.forEach((h) => h({ payload }));
 }
-function setPage(id: string, state: string, host = "claude.ai", load_ms: number | null = null) {
+function setPage(id: string, state: string, host = PROVIDER_HOSTS[st.accounts.find((x) => x.id === id)?.provider ?? "claude"], load_ms: number | null = null) {
   const p = { id, state, host, load_ms };
   st.pages[id] = p;
   emit("page-state", p);
@@ -47,12 +73,14 @@ function normalizeName(raw: string): string {
   if ([...c].length > 40) throw "The name is limited to 40 characters.";
   return c;
 }
-function parseNavigable(input: string): string {
+function parseNavigable(input: string, provider = "claude"): string {
   let u: URL;
   try { u = new URL(input.trim()); } catch { throw "Invalid URL: relative URL without a base"; }
-  if (u.protocol !== "https:") throw "Only https:// links are accepted.";
-  const ok = ["claude.ai", "claude.com", "anthropic.com"].some((d) => u.hostname === d || u.hostname.endsWith("." + d));
-  if (!ok) throw "Only claude.ai, claude.com or anthropic.com links can be opened inside an instance.";
+  if (u.protocol !== "https:") throw "Only https links can be opened inside an instance.";
+  const hosts = PROVIDER_ALLOWED_HOSTS[provider];
+  if (!hosts || !hosts.some((host) => u.hostname === host || u.hostname.endsWith("." + host))) {
+    throw `Only ${hosts?.join(", ") ?? "known provider"} links can be opened inside this instance.`;
+  }
   return u.toString();
 }
 const nextHue = (existing: number[]) => {
@@ -89,7 +117,7 @@ function needLoaded(id: string) {
 }
 function startLoad(id: string) {
   setPage(id, "loading");
-  if (ctl.autoReady) setTimeout(() => setPage(id, "ready", "claude.ai", 180 + Math.floor(Math.random() * 50)), 200);
+  if (ctl.autoReady) setTimeout(() => setPage(id, "ready", PROVIDER_HOSTS[need(id).provider], 180 + Math.floor(Math.random() * 50)), 200);
 }
 
 async function handle(cmd: string, a: Record<string, any>): Promise<unknown> {
@@ -98,8 +126,10 @@ async function handle(cmd: string, a: Record<string, any>): Promise<unknown> {
     case "create_account": {
       if (st.accounts.length >= 20) throw "Limit reached: 20 instances.";
       const name = normalizeName(a.name);
+      const provider = a.provider ?? "claude";
+      if (!PROVIDER_HOSTS[provider]) throw "Unknown AI provider.";
       const id = `00000000-0000-4000-8000-${String(ctl.seq++).padStart(12, "0")}`;
-      st.accounts.push({ id, name, hue: nextHue(st.accounts.map((x) => x.hue)), used: false });
+      st.accounts.push({ id, name, hue: nextHue(st.accounts.map((x) => x.hue)), used: false, provider });
       return snapshot(null, id);
     }
     case "rename_account": { const acc = need(a.id); acc.name = normalizeName(a.name); return snapshot(); }
@@ -117,7 +147,7 @@ async function handle(cmd: string, a: Record<string, any>): Promise<unknown> {
     }
     case "reload_account": needLoaded(a.id); startLoad(a.id); return snapshot();
     case "home_account": needLoaded(a.id); startLoad(a.id); return snapshot();
-    case "navigate_account": { needLoaded(a.id); parseNavigable(a.url); startLoad(a.id); return snapshot(); }
+    case "navigate_account": { needLoaded(a.id); parseNavigable(a.url, need(a.id).provider); startLoad(a.id); return snapshot(); }
     case "open_external": need(a.id); return snapshot();
     case "set_unload_policy":
       if (!(a.secs >= -1 && a.secs <= 86400)) throw "Unload delay must be -1 (never) or between 0 and 86400 seconds.";

@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const rust = readFileSync(join(root, "src-tauri/src/main.rs"), "utf8");
-const logic = readFileSync(join(root, "src-tauri/src/logic.rs"), "utf8");
+const providers = readFileSync(join(root, "crates/ai-hub-logic/src/providers.rs"), "utf8");
 const api = readFileSync(join(root, "src/api.ts"), "utf8");
 const mock = readFileSync(join(root, "tests/ui/mock-tauri.ts"), "utf8");
 
@@ -79,9 +79,9 @@ for (const name of ["Account", "PageState", "Snapshot", "Notice"]) {
 }
 
 // ---- page states
-const classifyBody = logic.match(/pub fn classify[\s\S]*?\n\}/)?.[0] ?? "";
+const classifyBody = providers.match(/pub fn classify_for[\s\S]*?\n\}/)?.[0] ?? "";
 const rustStates = sorted([
-  ...[...classifyBody.matchAll(/"(\w+)"/g)].map((m) => m[1]).filter((s) => !["https", "http", "about"].includes(s)),
+  ...[...classifyBody.matchAll(/"(\w+)"/g)].map((m) => m[1]).filter((s) => !["https", "http", "about", "chrome-error"].includes(s)),
   ...[...rust.matchAll(/PageState::new\([^,]+,\s*"(\w+)"/g)].map((m) => m[1]),
   ...[...rust.matchAll(/\(\s*"(loading)"\s*,\s*None\s*\)/g)].map((m) => m[1]),
 ]);

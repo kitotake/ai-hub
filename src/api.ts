@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import type { ProviderId } from "./providers";
 
 /** Mirrors `Account` in src-tauri/src/main.rs. */
 export interface Account {
@@ -7,6 +8,7 @@ export interface Account {
   name: string;
   hue: number;
   used: boolean;
+  provider: ProviderId;
 }
 
 /** `loading`/`error`/`ready`/`login`/`google`/`other`/`unloaded` come from Rust, `idle` is UI-only. */
@@ -54,7 +56,7 @@ export interface Notice {
 // (camelCase here, snake_case in Rust). `npm run check:contract` verifies that.
 export const api = {
   state: () => invoke<Snapshot>("get_state"),
-  create: (name: string) => invoke<Snapshot>("create_account", { name }),
+  create: (name: string, provider: ProviderId) => invoke<Snapshot>("create_account", { name, provider }),
   rename: (id: string, name: string) => invoke<Snapshot>("rename_account", { id, name }),
   setColor: (id: string, hue: number) => invoke<Snapshot>("set_account_color", { id, hue }),
   select: (id: string) => invoke<Snapshot>("select_account", { id }),

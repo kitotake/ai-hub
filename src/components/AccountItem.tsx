@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import type { Account } from "../api";
 import { initial, type StatusView } from "../lib/format";
+import { providerName } from "../providers";
 import { Icon } from "./Icon";
 
 interface Props {
@@ -72,7 +73,8 @@ export function AccountItem({ account, active, compact, status, loaded, busy, on
   };
 
   const dotClass = `badge tone-${status.tone}${loaded ? " live" : ""}`;
-  const title = `${account.name}: ${status.label}`;
+  const service = providerName(account.provider);
+  const title = `${account.name} (${service}): ${status.label}`;
 
   const avatar = (
     <span className="avatar" style={hueVars(account.hue)} aria-hidden="true">
@@ -111,6 +113,7 @@ export function AccountItem({ account, active, compact, status, loaded, busy, on
           {avatar}
           <span className="text">
             <span className="name">{account.name}</span>
+            <span className="provider">{service}</span>
             <span className={`sub tone-${status.tone}`}>{status.label}</span>
           </span>
         </button>

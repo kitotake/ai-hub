@@ -1,0 +1,96 @@
+// Sélecteur d'IA. Couleurs en variables CSS avec repli : à raccorder aux tokens de _tokens.scss
+// (fond, texte, bordure, accent) et à vérifier au contraste AA comme le reste (tests/contrast).
+.provider-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border, #2c2f3d);
+  border-radius: 12px;
+  background: var(--surface-raised, #1b1d27);
+  color: var(--text, #e8e9f0);
+
+  &__title {
+    margin: 0;
+    font-weight: 600;
+  }
+
+  &__heading {
+    margin: 4px 0;
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-muted, #a4a8bd);
+  }
+
+  &__list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 6px 8px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      background: var(--surface-hover, #262938);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--accent, #7c83ff);
+      outline-offset: 1px;
+    }
+
+    &:disabled {
+      opacity: 0.5;
+      cursor: progress;
+    }
+  }
+
+  &__badge {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    background: var(--surface-hover, #262938);
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  &__name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__cancel {
+    align-self: flex-end;
+    padding: 4px 10px;
+    border: 1px solid var(--border, #2c2f3d);
+    border-radius: 8px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: 2px solid var(--accent, #7c83ff);
+      outline-offset: 1px;
+    }
+  }
+}

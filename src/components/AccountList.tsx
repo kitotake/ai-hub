@@ -43,7 +43,7 @@ export function AccountList({ hub, accounts, active, compact }: Props) {
   }
 
   return (
-    <ul className="accounts" ref={listRef} onKeyDown={onKeyDown} aria-label="Claude instances">
+    <ul className="accounts" ref={listRef} onKeyDown={onKeyDown} aria-label="AI instances">
       {accounts.map((a) => (
         <AccountItem
           key={a.id}

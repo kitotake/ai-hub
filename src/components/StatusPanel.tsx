@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import type { Account, Snapshot } from "../api";
 import type { Hub } from "../hooks/useHub";
 import { formatMs } from "../lib/format";
+import { providerName } from "../providers";
 import { Icon } from "./Icon";
 
 interface Props {
@@ -63,8 +64,8 @@ export function StatusPanel({ hub, snap, active }: Props) {
             <input
               value={link}
               onChange={(e) => setLink(e.target.value)}
-              placeholder="Paste a claude.ai link…"
-              aria-label="Open a claude.ai link inside this instance"
+              placeholder={`Paste a ${providerName(active.provider)} link…`}
+              aria-label={`Open a ${providerName(active.provider)} link inside this instance`}
               spellCheck={false}
               autoComplete="off"
             />
@@ -74,7 +75,7 @@ export function StatusPanel({ hub, snap, active }: Props) {
           </form>
         </>
       ) : (
-        <p className="hint">Select an instance to load claude.ai.</p>
+        <p className="hint">Select an instance to load its AI service.</p>
       )}
 
       <dl className="metrics">

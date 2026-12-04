@@ -1,8 +1,11 @@
+import { useState } from "react";
 import type { Hub } from "../hooks/useHub";
 import type { Snapshot } from "../api";
+import type { ProviderId } from "../providers";
 import { AccountList } from "./AccountList";
 import { Icon } from "./Icon";
 import { Maintenance } from "./Maintenance";
+import { ProviderPicker } from "./ProviderPicker";
 import { StatusPanel } from "./StatusPanel";
 
 interface Props {
@@ -11,6 +14,7 @@ interface Props {
 }
 
 export function Sidebar({ hub, snap }: Props) {
+  const [pickingProvider, setPickingProvider] = useState(false);
   const active = snap.accounts.find((a) => a.id === snap.active) ?? null;
   const compact = snap.compact;
 
@@ -35,10 +39,20 @@ export function Sidebar({ hub, snap }: Props) {
 
       <nav className="scroll">
         <AccountList hub={hub} accounts={snap.accounts} active={snap.active} compact={compact} />
-        <button className="add" onClick={() => void hub.create()} title="Add instance" aria-label="Add instance">
+        <button className="add" onClick={() => setPickingProvider(true)} title="Add instance" aria-label="Add instance">
           <Icon name="plus" />
           {!compact && " Add instance"}
         </button>
+        {pickingProvider && (
+          <ProviderPicker
+            busy={hub.pending !== null}
+            onClose={() => setPickingProvider(false)}
+            onPick={(provider: ProviderId) => {
+              setPickingProvider(false);
+              void hub.create(provider);
+            }}
+          />
+        )}
       </nav>
 
       {compact ? (

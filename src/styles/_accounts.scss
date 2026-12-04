@@ -54,6 +54,14 @@
     font-weight: 500;
   }
 
+  .provider {
+    overflow: hidden;
+    color: $muted;
+    font-size: 10px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .sub {
     overflow: hidden;
     text-overflow: ellipsis;

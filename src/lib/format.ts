@@ -27,7 +27,12 @@ export function describe(page: PageState | undefined, loadingSince: number | und
   const state: PageStateName | "slow" = page?.state ?? "idle";
   const slow = state === "loading" && loadingSince !== undefined && now - loadingSince > SLOW_AFTER_MS;
   const key = slow ? "slow" : state;
-  return { state: key, ...VIEWS[key] };
+  const view = VIEWS[key];
+  return {
+    state: key,
+    ...view,
+    label: key === "ready" && page?.host ? `${page.host} loaded` : view.label,
+  };
 }
 
 /** Avatar glyph: the trailing number of "Name 3" style names, otherwise the first letter. */
