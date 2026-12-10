@@ -240,9 +240,13 @@ fn load_persisted(dir: &Path, writer: &StateWriter) -> Result<(Persisted, bool),
     {
         ReadOutcome::Data(bytes) => match serde_json::from_slice::<Persisted>(&bytes) {
             Ok(data) => {
-                writer.backup_once(&state).map_err(|e| {
-                    format!("Could not back up settings at {}: {e}", state.display())
-                })?;
+                // `degraded` is saved in the file: a state that an earlier run recovered or sanitized is read back
+                // as a valid one, and must not replace the backup of the state it was recovered from.
+                if !data.degraded {
+                    writer.backup_once(&state).map_err(|e| {
+                        format!("Could not back up settings at {}: {e}", state.display())
+                    })?;
+                }
                 data
             }
             Err(error) => {
@@ -1405,6 +1409,34 @@ mod startup_recovery_tests {
         assert!(!degraded);
         assert!(!data.degraded);
         assert!(dir.join("state.json.bak").exists());
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    /// `degraded` is saved in the file, so a state that an earlier run recovered or sanitized is read back as a
+    /// valid one. It must not replace the backup of the state it was recovered from: that backup is the one the
+    /// README tells the user to restore, and `backup_once` is documented as never to be called in degraded mode.
+    #[test]
+    fn a_state_saved_as_degraded_does_not_replace_the_backup() {
+        let dir = test_dir("degraded-backup");
+        let degraded_state = Persisted {
+            degraded: true,
+            ..Persisted::default()
+        };
+        fs::write(
+            dir.join("state.json"),
+            serde_json::to_vec(&degraded_state).unwrap(),
+        )
+        .unwrap();
+        fs::write(dir.join("state.json.bak"), b"the last good state").unwrap();
+
+        let (data, degraded) = load_persisted(&dir, &StateWriter::new()).unwrap();
+
+        assert!(degraded && data.degraded);
+        assert_eq!(
+            fs::read(dir.join("state.json.bak")).unwrap(),
+            b"the last good state",
+            "the backup of the last good state was replaced by the degraded one"
+        );
         let _ = fs::remove_dir_all(dir);
     }
 

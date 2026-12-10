@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Hub - sonde d'isolation</title>
+</head>
+<body>
+<script>
+(function () {
+  'use strict';
+  var KEY = 'aihub_probe';
+
+  function send(message) {
+    if (window.AiHubLab && typeof window.AiHubLab.postResult === 'function') {
+      window.AiHubLab.postResult(JSON.stringify(message));
+    }
+  }
+
+  function readCookie() {
+    var match = document.cookie.match(new RegExp('(?:^|; )' + KEY + '=([^;]*)'));
+    return match ? decodeURIComponent(match[1]) : null;
+  }
+
+  function openDb() {
+    return new Promise(function (resolve, reject) {
+      var request = indexedDB.open('aihub_probe_db', 1);
+      request.onupgradeneeded = function () { request.result.createObjectStore('kv'); };
+      request.onsuccess = function () { resolve(request.result); };
+      request.onerror = function () { reject(request.error); };
+    });
+  }
+
+  async function writeIndexedDb(token) {
+    var db = await openDb();
+    await new Promise(function (resolve, reject) {
+      var tx = db.transaction('kv', 'readwrite');
+      tx.objectStore('kv').put(token, KEY);
+      tx.oncomplete = resolve;
+      tx.onerror = function () { reject(tx.error); };
+    });
+    db.close();
+  }
+
+  async function readIndexedDb() {
+    var db = await openDb();
+    var value = await new Promise(function (resolve, reject) {
+      var request = db.transaction('kv', 'readonly').objectStore('kv').get(KEY);
+      request.onsuccess = function () { resolve(request.result === undefined ? null : request.result); };
+      request.onerror = function () { reject(request.error); };
+    });
+    db.close();
+    return value;
+  }
+
+  async function writeCache(token) {
+    var cache = await caches.open('aihub_probe_cache');
+    await cache.put('/probe-token', new Response(token));
+  }
+
+  async function readCache() {
+    var cache = await caches.open('aihub_probe_cache');
+    var response = await cache.match('/probe-token');
+    return response ? await response.text() : null;
+  }
+
+  async function attempt(fn) {
+    try {
+      return await fn();
+    } catch (error) {
+      return 'ERR:' + (error && error.message ? error.message : String(error));
+    }
+  }
+
+  async function write(token) {
+    try {
+      document.cookie = KEY + '=' + encodeURIComponent(token) + '; max-age=31536000; path=/; SameSite=Lax; Secure';
+    } catch (e) { /* mesuré par la lecture */ }
+    try { localStorage.setItem(KEY, token); } catch (e) { /* mesuré par la lecture */ }
+    await attempt(function () { return writeIndexedDb(token); });
+    await attempt(function () { return writeCache(token); });
+    return { wrote: true };
+  }
+
+  async function read() {
+    var localValue = null;
+    try { localValue = localStorage.getItem(KEY); } catch (e) { localValue = 'ERR:' + e.message; }
+    return {
+      origin: location.origin,
+      cookie: readCookie(),
+      localStorage: localValue,
+      indexedDb: await attempt(readIndexedDb),
+      cacheStorage: await attempt(readCache)
+    };
+  }
+
+  window.aihubProbe = {
+    run: function (cmd, token, requestId) {
+      var task = cmd === 'write' ? write(token) : read();
+      task.then(
+        function (result) { send({ requestId: requestId, cmd: cmd, result: result }); },
+        function (error) { send({ requestId: requestId, cmd: cmd, error: String(error) }); }
+      );
+    }
+  };
+
+  send({ ready: true, origin: location.origin });
+})();
+</script>
+</body>
+</html>

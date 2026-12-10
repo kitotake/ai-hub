@@ -46,7 +46,8 @@ purging is disabled to protect untracked sessions. Other migration errors are lo
 
 If `state.json` is corrupt, the original is preserved as `state.json.corrupt-<timestamp>`; if valid,
 the previous state is backed up as `state.json.bak`. Recovered state is marked degraded and profile
-purging stays disabled until an intact state file is restored from the backup. Do not use
+purging stays disabled until an intact state file is restored from the backup. While the state is marked degraded,
+`state.json.bak` is not rewritten, so it keeps the last intact state. Do not use
 Maintenance > Purge while recovering sessions. Otherwise, Purge only removes profiles from the most
 recent scan that are still orphaned at execution time, and requires a second confirmation; scanning
 again cancels that confirmation.
@@ -64,6 +65,7 @@ src/components/*        Sidebar, AccountList/Item, StatusPanel, Maintenance, Ico
 src/styles/*.scss       tokens, base, sidebar, accounts, status, responsive (last on purpose), OLED dark
 scripts/check-contract.mjs   static Rust<->TS contract check
 scripts/check-identity.mjs   guards the persisted Tauri application identifier
+scripts/check-tracked.mjs    fails if git tracks build output (target/, node_modules/, dist/), binaries or huge files
 scripts/identity.json        current and legacy identifiers used by checks and startup migration
 tests/*.test.*          unit tests (frontend logic, WCAG contrast guard on the SCSS tokens)
 tests/ui/               Playwright UI tests + mock Tauri backend (real React app in Chromium)
@@ -106,7 +108,7 @@ Tauri APIs used: `profile_identifier` (stable since 2.13, Windows = WebView2 nam
 
 ```powershell
 npm install
-npm run verify                        # contract, lock, identity, typecheck, lint, and unit tests
+npm run verify                        # contract, lock, identity, providers, tracked files, typecheck, lint, and unit tests
 npm run test:ui                       # real React app in Chromium vs a mock backend (needs: npx playwright install chromium)
 npm run test:rust                     # persistence/migration and backend recovery tests (needs Rust)
 npm run tauri dev                     # development (hot reload for the sidebar)
@@ -115,7 +117,8 @@ npm run tauri build -- --no-bundle    # release exe: src-tauri\target\release\ai
 
 `.github/workflows/ci.yml` runs all of this on GitHub (Ubuntu for frontend + UI tests with the real Sass, Windows for
 `cargo test` and the release build). If you have no local Rust, pushing the project is the quickest way to see compile errors.
-No lock files are shipped (generated offline): the first `npm install` / `cargo build` creates them; commit them.
+Lock files are committed (`package-lock.json`, `crates/ai-hub-logic/Cargo.lock`, `src-tauri/Cargo.lock`): `npm ci` and the
+`--locked` cargo commands use them, and `npm run check:lock` keeps each `Cargo.lock` in step with its `Cargo.toml`.
 
 Locations (expected, confirm with `.\BENCHMARK.ps1 -DiskUsage`):
 settings and `metrics.log` in `%APPDATA%\dev.aihub\`, WebView2 data in `%LOCALAPPDATA%\dev.aihub\EBWebView\`.

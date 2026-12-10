@@ -13,7 +13,8 @@
     "check:lock": "node scripts/check-lock.mjs",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.node.json",
     "check:providers": "node scripts/check-providers.mjs",
-    "verify": "npm run check:contract && npm run check:lock && npm run check:identity && npm run check:providers && npm run typecheck && npm run lint && npm test",
+    "check:tracked": "node scripts/check-tracked.mjs",
+    "verify": "npm run check:contract && npm run check:lock && npm run check:identity && npm run check:providers && npm run check:tracked && npm run typecheck && npm run lint && npm test",
     "test:rust": "cargo test --manifest-path crates/ai-hub-logic/Cargo.toml && cargo test --manifest-path src-tauri/Cargo.toml",
     "tauri": "tauri",
     "test:ui": "node --test tests/ui/ui.test.mjs"
