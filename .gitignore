@@ -1,6 +1,19 @@
+```gitignore
 /node_modules
 /dist
 target/
 /src-tauri/gen
 benchmark-results.csv
 tests/ui/.out
+
+# Android signing keys and local backups
+*.keystore
+*.jks
+*.bak
+
+# Local build artifacts
+**/build/
+.gradle/
+```
+/_integration/
+files.txt

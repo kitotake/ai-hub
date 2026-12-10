@@ -213,18 +213,31 @@ mod tests {
         for p in PROVIDERS {
             assert!(ids.insert(p.id), "id dupliqué : {}", p.id);
             assert!(
-                p.id.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit()),
+                p.id.chars()
+                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit()),
                 "id invalide : {}",
                 p.id
             );
             assert!(!p.name.is_empty());
             let home = u(p.home);
             assert_eq!(home.scheme(), "https", "{}", p.id);
-            assert!(p.owns_host(home.host_str().unwrap()), "{} : home hors hosts", p.id);
-            assert_eq!(classify_for(p, &home), "ready", "{} : home mal classée", p.id);
+            assert!(
+                p.owns_host(home.host_str().unwrap()),
+                "{} : home hors hosts",
+                p.id
+            );
+            assert_eq!(
+                classify_for(p, &home),
+                "ready",
+                "{} : home mal classée",
+                p.id
+            );
             for d in p.hosts.iter().chain(p.auth_hosts) {
                 assert_eq!(*d, d.to_ascii_lowercase(), "{d} doit être en minuscules");
-                assert!(!d.contains("://") && !d.contains('/'), "{d} doit être un domaine nu");
+                assert!(
+                    !d.contains("://") && !d.contains('/'),
+                    "{d} doit être un domaine nu"
+                );
             }
         }
     }
@@ -274,18 +287,30 @@ mod tests {
         );
         assert_eq!(classify_for(claude, &u("https://example.com/")), "other");
         assert_eq!(classify_for(claude, &u("about:blank")), "other");
-        assert_eq!(classify_for(claude, &u("chrome-error://chromewebdata/")), "error");
+        assert_eq!(
+            classify_for(claude, &u("chrome-error://chromewebdata/")),
+            "error"
+        );
 
         let gpt = provider("chatgpt").unwrap();
-        assert_eq!(classify_for(gpt, &u("https://auth.openai.com/log-in")), "login");
-        assert_eq!(classify_for(gpt, &u("https://chatgpt.com/auth/login")), "login");
+        assert_eq!(
+            classify_for(gpt, &u("https://auth.openai.com/log-in")),
+            "login"
+        );
+        assert_eq!(
+            classify_for(gpt, &u("https://chatgpt.com/auth/login")),
+            "login"
+        );
         assert_eq!(classify_for(gpt, &u("https://chatgpt.com/c/1")), "ready");
         // un hôte d'un autre fournisseur est « other » ici
         assert_eq!(classify_for(gpt, &u("https://claude.ai/new")), "other");
 
         let copilot = provider("copilot").unwrap();
         assert_eq!(
-            classify_for(copilot, &u("https://login.microsoftonline.com/common/oauth2")),
+            classify_for(
+                copilot,
+                &u("https://login.microsoftonline.com/common/oauth2")
+            ),
             "login"
         );
     }

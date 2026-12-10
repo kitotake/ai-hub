@@ -1,0 +1,9 @@
+.gradle/
+build/
+local.properties
+*.iml
+.idea/
+captures/
+.cxx/
+# La clé de debug publique doit rester versionnée (voir app/build.gradle.kts).
+!app/aihub-debug.keystore
