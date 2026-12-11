@@ -65,7 +65,7 @@ class LabOverlay(
         val header = LinearLayout(activity)
         header.orientation = LinearLayout.HORIZONTAL
         header.addView(Ui.text(activity, "Laboratoire d'isolation", 20f, Ui.TEXT, bold = true), LinearLayout.LayoutParams(0, Ui.WRAP, 1f))
-        header.addView(Ui.button(activity, "Fermer") { hide() })
+        header.addView(Ui.closeButton(activity, "Fermer") { hide() })
         column.addView(header)
 
         val grid = GridLayout(activity)

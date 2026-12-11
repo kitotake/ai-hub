@@ -21,6 +21,7 @@ interface ScreenActions {
     fun onReloadActive()
     fun onHomeActive()
     fun onOpenExternalActive()
+    fun onPickEmail()
 }
 
 /** Écran principal : barre du haut (instance active), zone des WebView, sélecteur d'instances en bas. Les panneaux s'empilent dans `overlayContainer`. */
@@ -36,6 +37,7 @@ class MainScreen(
     private val subtitle = Ui.text(context, "", 12f, Ui.MUTED)
     private val progress = ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal)
     private val chips = LinearLayout(context)
+    private val googleBanner = LinearLayout(context)
     private val emptyState = Ui.text(context, "Aucune instance.\nTouchez « + » pour ajouter un compte.", 15f, Ui.MUTED)
 
     init {
@@ -43,12 +45,16 @@ class MainScreen(
         root.setBackgroundColor(Ui.BG)
         root.addView(buildTopBar(), LinearLayout.LayoutParams(Ui.MATCH, Ui.dp(context, 56)))
         root.addView(buildProgress(), LinearLayout.LayoutParams(Ui.MATCH, Ui.dp(context, 2)))
+        root.addView(buildGoogleBanner(), LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP))
         root.addView(buildContent(), LinearLayout.LayoutParams(Ui.MATCH, 0, 1f))
         root.addView(buildBottomBar(), LinearLayout.LayoutParams(Ui.MATCH, Ui.dp(context, 64)))
     }
 
     fun render(snapshot: Snapshot) {
         val active = snapshot.accounts.firstOrNull { it.id == snapshot.activeId }
+        val onGoogle = active != null &&
+            StatusText.isGoogleSignIn(snapshot.statuses[active.id], active.id in snapshot.openIds)
+        googleBanner.visibility = if (onGoogle) View.VISIBLE else View.GONE
         if (active == null) {
             title.text = "AI Hub"
             subtitle.text = if (snapshot.isolationSupported) "" else "Isolation des sessions indisponible"
@@ -98,6 +104,44 @@ class MainScreen(
         view.setOnClickListener { onClick() }
         view.layoutParams = LinearLayout.LayoutParams(Ui.dp(context, 44), Ui.dp(context, 44))
         return view
+    }
+
+    /** Bandeau persistant : une redirection vers accounts.google.com dans la page n'est pas une popup, rien d'autre ne la signale. */
+    private fun buildGoogleBanner(): View {
+        googleBanner.orientation = LinearLayout.VERTICAL
+        googleBanner.setBackgroundColor(Ui.DANGER)
+        val pad = Ui.dp(context, 12)
+        googleBanner.setPadding(pad, Ui.dp(context, 10), pad, Ui.dp(context, 10))
+        googleBanner.visibility = View.GONE
+
+        val message = Ui.text(
+            context,
+            "Google refuse la connexion dans une appli intégrée. Revenez à l'accueil et connectez-vous par e-mail (« Mon adresse » la copie depuis le téléphone), ou passez par le navigateur.",
+            13f, Color.WHITE
+        )
+        googleBanner.addView(message)
+
+        val buttons = LinearLayout(context)
+        buttons.orientation = LinearLayout.HORIZONTAL
+        buttons.setPadding(0, Ui.dp(context, 8), 0, 0)
+        buttons.addView(bannerButton("Accueil") { actions.onHomeActive() }, bannerParams(0, 3))
+        buttons.addView(bannerButton("Mon adresse") { actions.onPickEmail() }, bannerParams(3, 3))
+        buttons.addView(bannerButton("Navigateur") { actions.onOpenExternalActive() }, bannerParams(3, 0))
+        googleBanner.addView(buttons)
+        return googleBanner
+    }
+
+    private fun bannerButton(label: String, onClick: () -> Unit): TextView {
+        val view = Ui.button(context, label, onClick)
+        view.textSize = 13f
+        view.setPadding(Ui.dp(context, 6), Ui.dp(context, 10), Ui.dp(context, 6), Ui.dp(context, 10))
+        return view
+    }
+
+    private fun bannerParams(leftDp: Int, rightDp: Int): LinearLayout.LayoutParams {
+        val params = LinearLayout.LayoutParams(0, Ui.WRAP, 1f)
+        params.setMargins(Ui.dp(context, leftDp), 0, Ui.dp(context, rightDp), 0)
+        return params
     }
 
     private fun buildProgress(): View {
