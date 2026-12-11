@@ -36,6 +36,7 @@ class MainScreen(
     private val subtitle = Ui.text(context, "", 12f, Ui.MUTED)
     private val progress = ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal)
     private val chips = LinearLayout(context)
+    private val googleBanner = LinearLayout(context)
     private val emptyState = Ui.text(context, "Aucune instance.\nTouchez « + » pour ajouter un compte.", 15f, Ui.MUTED)
 
     init {
@@ -43,12 +44,16 @@ class MainScreen(
         root.setBackgroundColor(Ui.BG)
         root.addView(buildTopBar(), LinearLayout.LayoutParams(Ui.MATCH, Ui.dp(context, 56)))
         root.addView(buildProgress(), LinearLayout.LayoutParams(Ui.MATCH, Ui.dp(context, 2)))
+        root.addView(buildGoogleBanner(), LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP))
         root.addView(buildContent(), LinearLayout.LayoutParams(Ui.MATCH, 0, 1f))
         root.addView(buildBottomBar(), LinearLayout.LayoutParams(Ui.MATCH, Ui.dp(context, 64)))
     }
 
     fun render(snapshot: Snapshot) {
         val active = snapshot.accounts.firstOrNull { it.id == snapshot.activeId }
+        val onGoogle = active != null &&
+            StatusText.isGoogleSignIn(snapshot.statuses[active.id], active.id in snapshot.openIds)
+        googleBanner.visibility = if (onGoogle) View.VISIBLE else View.GONE
         if (active == null) {
             title.text = "AI Hub"
             subtitle.text = if (snapshot.isolationSupported) "" else "Isolation des sessions indisponible"
@@ -98,6 +103,36 @@ class MainScreen(
         view.setOnClickListener { onClick() }
         view.layoutParams = LinearLayout.LayoutParams(Ui.dp(context, 44), Ui.dp(context, 44))
         return view
+    }
+
+    /** Bandeau persistant : une redirection vers accounts.google.com dans la page n'est pas une popup, rien d'autre ne la signale. */
+    private fun buildGoogleBanner(): View {
+        googleBanner.orientation = LinearLayout.VERTICAL
+        googleBanner.setBackgroundColor(Ui.DANGER)
+        val pad = Ui.dp(context, 12)
+        googleBanner.setPadding(pad, Ui.dp(context, 10), pad, Ui.dp(context, 10))
+        googleBanner.visibility = View.GONE
+
+        val message = Ui.text(
+            context,
+            "Google refuse la connexion dans une appli intégrée. Revenez à l'accueil et connectez-vous par e-mail, ou utilisez ce compte dans le navigateur.",
+            13f, Color.WHITE
+        )
+        googleBanner.addView(message)
+
+        val buttons = LinearLayout(context)
+        buttons.orientation = LinearLayout.HORIZONTAL
+        buttons.setPadding(0, Ui.dp(context, 8), 0, 0)
+        val home = Ui.button(context, "Retour à l'accueil") { actions.onHomeActive() }
+        val external = Ui.button(context, "Ouvrir dans le navigateur") { actions.onOpenExternalActive() }
+        val left = LinearLayout.LayoutParams(0, Ui.WRAP, 1f)
+        left.setMargins(0, 0, Ui.dp(context, 4), 0)
+        val right = LinearLayout.LayoutParams(0, Ui.WRAP, 1f)
+        right.setMargins(Ui.dp(context, 4), 0, 0, 0)
+        buttons.addView(home, left)
+        buttons.addView(external, right)
+        googleBanner.addView(buttons)
+        return googleBanner
     }
 
     private fun buildProgress(): View {

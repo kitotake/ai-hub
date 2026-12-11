@@ -50,4 +50,15 @@ class NavPolicyTest {
         assertEquals("claude.ai", NavPolicy.hostOf("https://claude.ai/chat/secret?token=abc"))
         assertNull(NavPolicy.hostOf(null))
     }
+
+    @Test
+    fun recognisesGoogleSignInHostForInPageRedirects() {
+        assertTrue(NavPolicy.isGoogleSignInHost("accounts.google.com"))
+        assertTrue(NavPolicy.isGoogleSignInHost("ACCOUNTS.GOOGLE.COM"))
+        assertTrue(NavPolicy.isGoogleSignInHost("sub.accounts.google.com"))
+        assertFalse(NavPolicy.isGoogleSignInHost("gemini.google.com"))
+        assertFalse(NavPolicy.isGoogleSignInHost("accountsXgoogle.com"))
+        assertFalse(NavPolicy.isGoogleSignInHost("accounts.google.com.evil.example"))
+        assertFalse(NavPolicy.isGoogleSignInHost(null))
+    }
 }

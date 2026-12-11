@@ -18,6 +18,12 @@ object NavPolicy {
         return UrlParser.parse(url)?.host
     }
 
+    /** Vrai si la page affichée est la connexion Google, que Google refuse dans un WebView intégré (`disallowed_useragent`). */
+    fun isGoogleSignInHost(host: String?): Boolean {
+        if (host == null) return false
+        return Providers.hostMatches(host.lowercase(), GOOGLE_SIGN_IN_HOST)
+    }
+
     fun popupPolicy(url: String): PopupAction {
         val parts = UrlParser.parse(url) ?: return PopupAction.BLOCK_SCHEME
         if (parts.scheme != "https") return PopupAction.BLOCK_SCHEME
