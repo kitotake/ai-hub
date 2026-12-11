@@ -6,7 +6,10 @@ import dev.aihub.android.core.PopupAction
 import dev.aihub.android.web.PageListener
 
 /** Relie les événements des WebView au moteur (états de page) et à l'écran (progression, messages de liens bloqués). */
-class PageEvents(private val activity: Activity) : PageListener {
+class PageEvents(
+    private val activity: Activity,
+    private val onGoogleSignInBlocked: () -> Unit
+) : PageListener {
     private var engine: HubEngine? = null
     private var screen: MainScreen? = null
 
@@ -44,8 +47,7 @@ class PageEvents(private val activity: Activity) : PageListener {
                     Ui.toast(activity, "Aucun navigateur disponible.")
                 }
             }
-            PopupAction.BLOCK_GOOGLE_SIGN_IN ->
-                Ui.toast(activity, "Connexion Google bloquée : Google refuse les WebView intégrées. Utilisez une connexion par e-mail.")
+            PopupAction.BLOCK_GOOGLE_SIGN_IN -> onGoogleSignInBlocked()
             PopupAction.BLOCK_SCHEME ->
                 Ui.toast(activity, "Lien bloqué : schéma non autorisé.")
         }

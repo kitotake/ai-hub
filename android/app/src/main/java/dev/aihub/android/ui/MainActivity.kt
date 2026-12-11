@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.Handler
@@ -39,6 +40,7 @@ class MainActivity : Activity(), ScreenActions, HubActions {
     private lateinit var hub: HubOverlay
     private lateinit var lab: LabOverlay
     private lateinit var dialogs: HubDialogs
+    private val accountPicker = AccountPicker(this)
 
     private val ticker = object : Runnable {
         override fun run() {
@@ -59,7 +61,7 @@ class MainActivity : Activity(), ScreenActions, HubActions {
         // Avant tout WebView : un profil encore non chargé dans ce processus est le seul que le système accepte de supprimer.
         sweepAtStartup(lifecycle, startup)
 
-        val events = PageEvents(this)
+        val events = PageEvents(this) { accountPicker.explainGoogleBlocked { onOpenExternalActive() } }
         screen = MainScreen(this, this)
         host = InstanceWebViews(this, screen.webContainer, gate, events)
         engine = HubEngine(
@@ -136,6 +138,17 @@ class MainActivity : Activity(), ScreenActions, HubActions {
         val account = activeAccount() ?: return
         if (!Browser.open(this, Providers.byIdOrDefault(account.provider).homeUrl)) {
             Ui.toast(this, "Aucun navigateur disponible.")
+        }
+    }
+
+    override fun onPickEmail() {
+        accountPicker.launch()
+    }
+
+    // Activity de base (pas d'AndroidX) : onActivityResult suffit pour un seul sélecteur.
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (!accountPicker.handleResult(requestCode, resultCode, data)) {
+            super.onActivityResult(requestCode, resultCode, data)
         }
     }
 

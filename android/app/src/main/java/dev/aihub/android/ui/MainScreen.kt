@@ -21,6 +21,7 @@ interface ScreenActions {
     fun onReloadActive()
     fun onHomeActive()
     fun onOpenExternalActive()
+    fun onPickEmail()
 }
 
 /** Écran principal : barre du haut (instance active), zone des WebView, sélecteur d'instances en bas. Les panneaux s'empilent dans `overlayContainer`. */
@@ -115,7 +116,7 @@ class MainScreen(
 
         val message = Ui.text(
             context,
-            "Google refuse la connexion dans une appli intégrée. Revenez à l'accueil et connectez-vous par e-mail, ou utilisez ce compte dans le navigateur.",
+            "Google refuse la connexion dans une appli intégrée. Revenez à l'accueil et connectez-vous par e-mail (« Mon adresse » la copie depuis le téléphone), ou passez par le navigateur.",
             13f, Color.WHITE
         )
         googleBanner.addView(message)
@@ -123,16 +124,24 @@ class MainScreen(
         val buttons = LinearLayout(context)
         buttons.orientation = LinearLayout.HORIZONTAL
         buttons.setPadding(0, Ui.dp(context, 8), 0, 0)
-        val home = Ui.button(context, "Retour à l'accueil") { actions.onHomeActive() }
-        val external = Ui.button(context, "Ouvrir dans le navigateur") { actions.onOpenExternalActive() }
-        val left = LinearLayout.LayoutParams(0, Ui.WRAP, 1f)
-        left.setMargins(0, 0, Ui.dp(context, 4), 0)
-        val right = LinearLayout.LayoutParams(0, Ui.WRAP, 1f)
-        right.setMargins(Ui.dp(context, 4), 0, 0, 0)
-        buttons.addView(home, left)
-        buttons.addView(external, right)
+        buttons.addView(bannerButton("Accueil") { actions.onHomeActive() }, bannerParams(0, 3))
+        buttons.addView(bannerButton("Mon adresse") { actions.onPickEmail() }, bannerParams(3, 3))
+        buttons.addView(bannerButton("Navigateur") { actions.onOpenExternalActive() }, bannerParams(3, 0))
         googleBanner.addView(buttons)
         return googleBanner
+    }
+
+    private fun bannerButton(label: String, onClick: () -> Unit): TextView {
+        val view = Ui.button(context, label, onClick)
+        view.textSize = 13f
+        view.setPadding(Ui.dp(context, 6), Ui.dp(context, 10), Ui.dp(context, 6), Ui.dp(context, 10))
+        return view
+    }
+
+    private fun bannerParams(leftDp: Int, rightDp: Int): LinearLayout.LayoutParams {
+        val params = LinearLayout.LayoutParams(0, Ui.WRAP, 1f)
+        params.setMargins(Ui.dp(context, leftDp), 0, Ui.dp(context, rightDp), 0)
+        return params
     }
 
     private fun buildProgress(): View {
