@@ -23,6 +23,9 @@ object Ui {
     val DANGER: Int = Color.parseColor("#7A2B2E")
     val WARNING: Int = Color.parseColor("#6B5320")
 
+    /** Rouge des boutons « Fermer » : texte blanc dessus à 5,6:1, forme du bouton contre [BG] à 3,4:1. */
+    val CLOSE_RED: Int = Color.parseColor("#C62828")
+
     fun dp(context: Context, value: Int): Int = (value * context.resources.displayMetrics.density + 0.5f).toInt()
 
     fun hueColor(hue: Int): Int = Color.HSVToColor(floatArrayOf(hue.toFloat(), 0.55f, 0.62f))
@@ -56,6 +59,14 @@ object Ui {
         view.setPadding(dp(context, 14), dp(context, 12), dp(context, 14), dp(context, 12))
         view.background = rounded(SURFACE_HIGH, dp(context, 10).toFloat())
         view.setOnClickListener { onClick() }
+        return view
+    }
+
+    /** Bouton « Fermer » : même gabarit que [button], en rouge plein avec texte blanc pour qu'on le repère tout de suite. */
+    fun closeButton(context: Context, label: String, onClick: () -> Unit): TextView {
+        val view = button(context, label, onClick)
+        view.setTextColor(Color.WHITE)
+        view.background = rounded(CLOSE_RED, dp(context, 10).toFloat())
         return view
     }
 

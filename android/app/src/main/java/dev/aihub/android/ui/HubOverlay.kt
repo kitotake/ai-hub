@@ -100,7 +100,7 @@ class HubOverlay(
         bar.orientation = LinearLayout.HORIZONTAL
         bar.gravity = Gravity.CENTER_VERTICAL
         bar.addView(Ui.text(context, "AI Hub", 22f, Ui.TEXT, bold = true), LinearLayout.LayoutParams(0, Ui.WRAP, 1f))
-        bar.addView(Ui.button(context, "Fermer") { actions.onCloseHub() })
+        bar.addView(Ui.closeButton(context, "Fermer") { actions.onCloseHub() })
         return bar
     }
 

@@ -81,11 +81,23 @@
     border: 1px solid rgba($accent, 0.35);
   }
 
+  // Dismiss buttons are red so they stand out from the banner text. The red
+  // keeps AA contrast on both banner tints and on hover (guarded by
+  // tests/contrast.test.mjs). Avoid a solid red fill with white text: that is
+  // only 2.8:1.
   .icon {
     flex: none;
     min-width: 22px;
     min-height: 22px;
     padding: 2px;
+    color: $bad;
+    border-color: rgba($bad, 0.5);
+
+    &:hover:not(:disabled) {
+      color: $bad;
+      background: rgba($bad, 0.18);
+      border-color: $bad;
+    }
   }
 }
 
