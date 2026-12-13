@@ -13,13 +13,17 @@ import android.os.Process
 import android.widget.FrameLayout
 import dev.aihub.android.core.Account
 import dev.aihub.android.core.HubEngine
+import dev.aihub.android.core.HubPreferences
+import dev.aihub.android.core.InstanceNavigator
 import dev.aihub.android.core.MAX_ACCOUNTS
 import dev.aihub.android.core.MemoryPolicy
+import dev.aihub.android.core.NavStep
 import dev.aihub.android.core.ProfileLifecycle
 import dev.aihub.android.core.ProfileNames
 import dev.aihub.android.core.Providers
 import dev.aihub.android.core.StartupState
 import dev.aihub.android.data.AtomicStateStore
+import dev.aihub.android.data.SharedPrefsStore
 import dev.aihub.android.data.TombstoneStore
 import dev.aihub.android.lab.LabLog
 import dev.aihub.android.lab.LabReport
@@ -40,6 +44,8 @@ class MainActivity : Activity(), ScreenActions, HubActions {
     private lateinit var hub: HubOverlay
     private lateinit var lab: LabOverlay
     private lateinit var dialogs: HubDialogs
+    private lateinit var prefs: HubPreferences
+    private lateinit var endDialog: EndOfListDialog
     private val accountPicker = AccountPicker(this)
 
     private val ticker = object : Runnable {
@@ -52,6 +58,7 @@ class MainActivity : Activity(), ScreenActions, HubActions {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        prefs = HubPreferences(SharedPrefsStore(this))
         gate = WebKitProfileGate()
         val store = AtomicStateStore(filesDir) { System.currentTimeMillis() }
         tombstones = TombstoneStore(File(filesDir, "pending-delete.json"))
@@ -71,7 +78,8 @@ class MainActivity : Activity(), ScreenActions, HubActions {
         )
         events.bind(engine, screen)
         dialogs = HubDialogs(this, engine)
-        hub = HubOverlay(this, this)
+        endDialog = EndOfListDialog(this, prefs) { dialogs.addInstance() }
+        hub = HubOverlay(this, this, prefs)
         lab = LabOverlay(this, gate, tombstones, labLog, filesDir) { quitCompletely() }
         screen.overlayContainer.addView(hub.view, FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH))
         screen.overlayContainer.addView(lab.view, FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH))
@@ -121,6 +129,8 @@ class MainActivity : Activity(), ScreenActions, HubActions {
     }
 
     override fun onOpenHub() {
+        // Le réglage « fin de liste » peut avoir changé depuis sa fenêtre dédiée sans événement du moteur : on relit l'état avant d'afficher.
+        hub.render(engine.snapshot())
         hub.show()
     }
 
@@ -143,6 +153,39 @@ class MainActivity : Activity(), ScreenActions, HubActions {
 
     override fun onPickEmail() {
         accountPicker.launch()
+    }
+
+    override fun onManageActive() {
+        val snapshot = engine.snapshot()
+        val index = snapshot.accounts.indexOfFirst { it.id == snapshot.activeId }
+        if (index < 0) return
+        dialogs.instanceMenu(snapshot.accounts[index], index, snapshot.accounts.size)
+    }
+
+    override fun onPasteLinkActive() {
+        val account = activeAccount() ?: return
+        dialogs.pasteLink(account)
+    }
+
+    /**
+     * Balayage vertical : l'ordre est celui des instances du Hub. Seule l'instance affichée change : aucun profil, cookie ni
+     * WebView n'est créé ou détruit ici (une instance jamais ouverte est ouverte par le moteur, comme avec une puce du bas).
+     */
+    override fun onSwipe(direction: Int) {
+        if (hub.isShown() || lab.isShown()) return
+        val snapshot = engine.snapshot()
+        val ids = snapshot.accounts.map { it.id }
+        val step = if (direction > 0) {
+            // Limite d'instances atteinte : « en créer une » échouerait, donc on boucle au lieu de proposer la fenêtre.
+            InstanceNavigator.next(ids, snapshot.activeId, prefs.hideEndOfListDialog || ids.size >= MAX_ACCOUNTS)
+        } else {
+            InstanceNavigator.previous(ids, snapshot.activeId)
+        }
+        when (step) {
+            is NavStep.Go -> Ui.guard(this) { engine.select(step.id) }
+            NavStep.EndOfList -> endDialog.show()
+            NavStep.Stay -> screen.bounce(direction)
+        }
     }
 
     // Activity de base (pas d'AndroidX) : onActivityResult suffit pour un seul sélecteur.

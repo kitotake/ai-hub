@@ -1,244 +1,367 @@
-AI HUB — COMMANDES MOBILE
+AI HUB — COMMANDES MOBILE ANDROID
 
 Projet : AI Hub
-Framework : Tauri 2 + React + TypeScript + Rust
-Plateformes : Android et iOS
+Application mobile : Kotlin natif
+Dossier Android : android/
+Package : dev.aihub.android
+Version mobile : J1
+Téléphone de référence : Samsung Galaxy A55
+Build : Gradle
 
-1. Récupération du projet
-powershell
-git clone https://github.com/kitotake/ai-hub.git
-cd ai-hub
-npm install
+1. Architecture du projet
+
+Attention : AI Hub possède deux parties distinctes.
+
+Projet	Technologie	Utilisation
+Desktop	React + TypeScript + Tauri	Application Windows
+Mobile	Kotlin + Android SDK	Application Android
+
+Le projet Android se trouve dans :
+
+text
+ai-hub/
+├── src/
+├── src-tauri/
+├── crates/
+└── android/
+    ├── app/
+    ├── gradle/
+    ├── build.gradle.kts
+    ├── settings.gradle.kts
+    └── gradlew.bat
 
 
-Vérifier les versions :
+Important : ne pas utiliser les commandes Tauri Android pour construire l'application Kotlin native.
 
-powershell
-node --version
-npm --version
-rustc --version
-cargo --version
-
-2. Installation Android
+2. Prérequis Windows
 
 Installer :
 
 Android Studio
 Android SDK
 Android SDK Platform Tools
-Android NDK
-Android Build Tools
-Android Command-line Tools
-Java JDK (JBR fourni avec Android Studio)
+Android SDK Build Tools
+Android SDK Platform 35
+Android NDK si nécessaire
+Java JDK 21
 
-Configurer les variables Windows :
-
-powershell
-[System.Environment]::SetEnvironmentVariable("JAVA_HOME", "C:\Program Files\Android\Android Studio\jbr", "User")
-
-[System.Environment]::SetEnvironmentVariable("ANDROID_HOME", "$env:LOCALAPPDATA\Android\Sdk", "User")
-
-
-Configurer NDK :
+Vérifier Java :
 
 powershell
-$VERSION = Get-ChildItem "$env:LOCALAPPDATA\Android\Sdk\ndk" | Select-Object -Last 1 -ExpandProperty Name
-
-[System.Environment]::SetEnvironmentVariable("NDK_HOME", "$env:LOCALAPPDATA\Android\Sdk\ndk\$VERSION", "User")
+java -version
 
 
-Installer les targets Rust :
+Vérifier Gradle :
 
 powershell
-rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
-
-3. Initialisation Android
-
-Depuis la racine du projet :
-
-powershell
-npm run tauri android init
+cd android
+.\gradlew.bat --version
 
 
-Cette commande initialise le projet Android dans la structure Tauri.
-
-4. Développement Android
-
-Lancer AI Hub sur Android :
+Vérifier ADB :
 
 powershell
-npm run tauri android dev
+& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" version
 
+3. Ouvrir le projet Android
 
-Ouvrir Android Studio :
-
-powershell
-npm run tauri android dev -- --open
-
-
-Afficher les appareils connectés :
+Depuis PowerShell :
 
 powershell
-adb devices
+cd C:\Users\ahmed\Pictures\gtaa\ai-hub\android
 
 
-Installer manuellement un APK :
-
-powershell
-adb install app.apk
-
-5. Générer APK Android
-
-Générer un APK :
+Ouvrir Android Studio directement :
 
 powershell
-npm run tauri android build -- --apk
+studio64.exe .
 
 
-Générer un AAB pour Google Play :
+Ou ouvrir manuellement le dossier android/ depuis Android Studio.
 
-powershell
-npm run tauri android build -- --aab
+4. Construire l'application
 
-
-Générer les APK pour les différentes architectures :
+Nettoyer les anciens fichiers de compilation :
 
 powershell
-npm run tauri android build
+.\gradlew.bat clean
 
 
-Les fichiers générés se trouvent dans le dossier :
+Construire l'application Debug :
+
+powershell
+.\gradlew.bat :app:assembleDebug
+
+
+Construire et installer directement :
+
+powershell
+.\gradlew.bat :app:installDebug
+
+
+Construire une version Release :
+
+powershell
+.\gradlew.bat :app:assembleRelease
+
+
+Attention : une version Release distribuable doit être signée correctement.
+
+5. Installer sur un téléphone Android
+
+Vérifier les appareils :
+
+powershell
+& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" devices -l
+
+
+Installer l'application :
+
+powershell
+& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r ".\app\build\outputs\apk\debug\app-debug.apk"
+
+
+Mettre à jour une installation existante :
+
+powershell
+& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r ".\app\build\outputs\apk\debug\app-debug.apk"
+
+
+Lancer AI Hub :
+
+powershell
+& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" shell monkey -p dev.aihub.android 1
+
+
+Désinstaller :
+
+powershell
+& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" uninstall dev.aihub.android
+
+
+Attention : la désinstallation peut supprimer les données locales de l'application.
+
+6. Utiliser l'émulateur Android
+
+Dans Android Studio :
+
+Ouvrir Device Manager.
+Cliquer sur Create Virtual Device.
+Choisir un Pixel.
+Sélectionner Android API 35 avec Google Play.
+Télécharger l'image système.
+Démarrer l'émulateur.
+Ajouter un compte Google dans les paramètres de l'émulateur.
+
+Vérifier l'émulateur :
+
+powershell
+& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" devices
+
+
+Résultat attendu :
 
 text
-src-tauri/gen/android/app/build/outputs/
-
-6. Installation iOS
-
-Attention : cette étape nécessite un Mac.
-
-Installer :
-
-Xcode
-Xcode Command Line Tools
-Homebrew
-CocoaPods
-Rust
-
-Installer les dépendances :
-
-bash
-xcode-select --install
-brew install cocoapods
+List of devices attached
+emulator-5554    device
 
 
-Installer les targets Rust :
+Installer et démarrer AI Hub :
 
-bash
-rustup target add aarch64-apple-ios x86_64-apple-ios aarch64-apple-ios-sim
-
-7. Initialisation iOS
-
-Depuis la racine du projet :
-
-bash
-npm install
-npm run tauri ios init
-
-8. Développement iOS
-
-Lancer sur simulateur ou appareil connecté :
-
-bash
-npm run tauri ios dev
-
-
-Ouvrir Xcode :
-
-bash
-npm run tauri ios dev -- --open
-
-9. Générer l'application iOS
-
-Compilation :
-
-bash
-npm run tauri ios build
-
-
-La génération d'une application distribuable nécessite une configuration de signature Apple et un compte développeur adapté.
-
-10. Vérifications avant compilation
-
-Vérifier le frontend :
-
-bash
-npm run build
-
-
-Vérifier les types :
-
-bash
-npx tsc --noEmit
-
-
-Vérifier le projet :
-
-bash
-npm run verify
-
-
-Tester Android :
-
-bash
-npm run tauri android dev
-
-
-Tester iOS :
-
-bash
-npm run tauri ios dev
-
-11. Adaptations nécessaires pour AI Hub Mobile
-
-Avant de considérer le portage comme terminé, vérifier les points suivants :
-
-Interface responsive pour smartphones.
-Navigation adaptée aux écrans tactiles.
-Gestion des tailles d'écran et orientations.
-Gestion des permissions Android et iOS.
-Stockage local compatible mobile.
-Gestion sécurisée des identifiants.
-Adaptation des fenêtres et WebView2 du desktop.
-Vérification de la compatibilité des plugins Tauri.
-Adaptation des connexions aux fournisseurs IA.
-Gestion des erreurs réseau.
-Tests sur appareils physiques.
-
-Important : AI Hub utilise actuellement des fonctionnalités desktop. Les fonctions liées à la gestion des profils WebView2, aux fenêtres multiples et aux chemins Windows devront être adaptées ou remplacées pour Android et iOS.
-
-12. Workflow complet Android
 powershell
-git pull
-npm install
-npm run verify
-npm run tauri android init
-npm run tauri android dev
-npm run tauri android build -- --apk
+.\gradlew.bat :app:installDebug
 
-13. Workflow complet iOS
-bash
-git pull
-npm install
-npm run verify
-npm run tauri ios init
-npm run tauri ios dev
-npm run tauri ios build
 
-14. Documentation officielle
-Tauri Mobile : https://v2.tauri.app/start/
-Prérequis : https://v2.tauri.app/start/prerequisites/
-Android : https://v2.tauri.app/start/prerequisites/#android
-iOS : https://v2.tauri.app/start/prerequisites/#ios
-Commandes CLI : https://v2.tauri.app/reference/cli/
+Ne pas laisser le téléphone et l'émulateur connectés simultanément si tu souhaites éviter les ambiguïtés de destination.
 
-Fin du guide — AI Hub Mobile
+7. Consulter les logs Android
+
+Afficher les erreurs :
+
+powershell
+& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" logcat -d -s AndroidRuntime:E
+
+
+Effacer les anciens logs :
+
+powershell
+& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" logcat -c
+
+
+Relancer AI Hub :
+
+powershell
+& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" shell monkey -p dev.aihub.android 1
+
+
+Afficher les erreurs récentes :
+
+powershell
+& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" logcat -d -t 1000
+
+8. Protocole de test J1
+
+Ouvrir AI Hub puis :
+
+☰ → Laboratoire d'isolation → Environnement
+
+Vérifier :
+
+text
+MULTI_PROFILE : oui
+
+Étape 1 — Isolation
+Lancer Étape 1.
+Attendre « PRÊT À FERMER ».
+Appuyer sur « Quitter complètement ».
+Rouvrir AI Hub.
+Étape 2 — Persistance
+Lancer Étape 2.
+Vérifier la persistance des sessions.
+Contrôler le résultat.
+Étape D1 — Suppression à chaud
+Lancer D1.
+Vérifier la suppression.
+Contrôler le journal.
+Étape D2 — Suppression au démarrage
+Lancer D2.
+Quitter complètement AI Hub.
+Rouvrir l'application.
+Vérifier le balayage de démarrage.
+Test des comptes réels
+Ajouter deux instances du même fournisseur.
+Connecter deux comptes par e-mail.
+Alterner entre les deux instances.
+Quitter complètement AI Hub.
+Rouvrir.
+Vérifier que les sessions restent indépendantes.
+
+La connexion Google dans un WebView peut être refusée par Google.
+
+9. Diagnostic AI Hub
+
+Dans l'application :
+
+☰ → Copier le diagnostic
+
+Le diagnostic doit être récupéré après les tests J1.
+
+Ne pas publier de secrets, tokens ou données de connexion dans les rapports.
+
+10. Vérifier les appareils Android
+
+Lister les appareils :
+
+powershell
+adb devices -l
+
+
+Redémarrer ADB :
+
+powershell
+adb kill-server
+adb start-server
+adb devices -l
+
+
+Redémarrer la connexion :
+
+powershell
+adb reconnect
+
+11. Workflow quotidien
+
+Depuis PowerShell :
+
+powershell
+cd C:\Users\ahmed\Pictures\gtaa\ai-hub\android
+
+
+Vérification :
+
+powershell
+.\gradlew.bat clean
+.\gradlew.bat :app:assembleDebug
+
+
+Installation :
+
+powershell
+.\gradlew.bat :app:installDebug
+
+
+Lancement :
+
+powershell
+adb shell monkey -p dev.aihub.android 1
+
+
+Diagnostic :
+
+powershell
+adb logcat -d -s AndroidRuntime:E
+
+12. Publication et distribution
+
+APK Debug :
+
+powershell
+.\gradlew.bat :app:assembleDebug
+
+
+APK Release :
+
+powershell
+.\gradlew.bat :app:assembleRelease
+
+
+Emplacement Debug :
+
+text
+app/build/outputs/apk/debug/app-debug.apk
+
+
+Emplacement Release :
+
+text
+app/build/outputs/apk/release/app-release.apk
+
+
+Avant toute distribution publique :
+
+Configurer la signature Release.
+Vérifier les permissions Android.
+Vérifier la compatibilité des versions Android.
+Tester les installations et mises à jour.
+Vérifier la conservation et la suppression des données.
+13. Dépannage
+Problème	Action
+Device unauthorized	Autoriser le débogage USB sur le téléphone
+No online devices found	Vérifier adb devices
+INSTALL_FAILED_UPDATE_INCOMPATIBLE	Vérifier la signature de l'APK
+Gradle build failed	Examiner la première erreur Gradle
+Application écran blanc	Examiner Logcat
+Application se ferme	Chercher FATAL EXCEPTION
+Google ne propose aucun compte	Vérifier le compte Google de l'émulateur
+WebView obsolète	Mettre à jour Android System WebView
+Application ne démarre pas	Vérifier MainActivity et Logcat
+14. Roadmap mobile
+Étape	Objectif
+J1	Application native temporaire et isolation
+J2	Stabilisation et validation
+J3	Adaptation de l'interface React au mobile
+J4	Tests complets sur téléphones
+J5	Préparation de la distribution
+
+Attention : l'interface React desktop n'est pas automatiquement adaptée aux smartphones.
+
+Le mode mobile du navigateur ne remplace pas un véritable build Android.
+
+15. Documentation officielle
+Android Studio : https://developer.android.com/studio
+Android SDK : https://developer.android.com/tools
+ADB : https://developer.android.com/tools/adb
+Gradle : https://docs.gradle.org/
+Android Emulator : https://developer.android.com/studio/run/emulator
+
+Fin du guide — AI Hub Android Kotlin
