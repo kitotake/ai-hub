@@ -137,7 +137,7 @@ class HubDialogs(
         if (!Browser.open(activity, url)) Ui.toast(activity, "Aucun navigateur disponible.")
     }
 
-    private fun pasteLink(account: Account) {
+    fun pasteLink(account: Account) {
         val clipboard = activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         val clip = clipboard.primaryClip
         val copied = if (clip != null && clip.itemCount > 0) clip.getItemAt(0).coerceToText(activity).toString().trim() else ""

@@ -7,7 +7,9 @@ import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.Switch
 import dev.aihub.android.core.Account
+import dev.aihub.android.core.HubPreferences
 import dev.aihub.android.core.MAX_ACCOUNTS
 import dev.aihub.android.core.MemoryPolicy
 import dev.aihub.android.core.Providers
@@ -29,7 +31,8 @@ interface HubActions {
 /** Panneau « Hub » (natif pour l'instant ; l'interface React d'AI Hub viendra le remplacer derrière les mêmes commandes). */
 class HubOverlay(
     private val context: Context,
-    private val actions: HubActions
+    private val actions: HubActions,
+    private val prefs: HubPreferences
 ) {
     val view = FrameLayout(context)
     private val content = LinearLayout(context)
@@ -46,11 +49,18 @@ class HubOverlay(
     }
 
     fun show() {
+        view.animate().cancel()
+        view.alpha = 0f
         view.visibility = View.VISIBLE
+        view.animate().alpha(1f).setDuration(FADE_MS).start()
     }
 
     fun hide() {
-        view.visibility = View.GONE
+        view.animate().cancel()
+        view.animate().alpha(0f).setDuration(FADE_MS).withEndAction {
+            view.visibility = View.GONE
+            view.alpha = 1f
+        }.start()
     }
 
     fun isShown(): Boolean = view.visibility == View.VISIBLE
@@ -75,24 +85,38 @@ class HubOverlay(
             )
         }
 
-        content.addView(section("INSTANCES (${snapshot.accounts.size}/$MAX_ACCOUNTS)"))
+        content.addView(section("GESTION DES INSTANCES (${snapshot.accounts.size}/$MAX_ACCOUNTS)"))
         snapshot.accounts.forEachIndexed { index, account ->
             content.addView(row(snapshot, account, index), spaced())
         }
-        content.addView(Ui.button(context, "+  Ajouter une instance") { actions.onAddInstance() }, spaced())
+        content.addView(Ui.primaryButton(context, "+  Ajouter une instance") { actions.onAddInstance() }, spaced())
 
-        content.addView(section("MÉMOIRE"))
+        content.addView(section("PARAMÈTRES"))
+        content.addView(endOfListSwitch(), spaced())
+        content.addView(
+            Ui.text(
+                context,
+                "Désactivé : au bout de la liste, un balayage vers le haut revient à la première instance.",
+                12f, Ui.MUTED
+            )
+        )
+
+        content.addView(section("GESTION DE LA MÉMOIRE"))
         content.addView(Ui.text(context, StatusText.policyLabel(snapshot.memoryPolicy), 14f, Ui.TEXT))
         content.addView(Ui.button(context, "Modifier la politique mémoire") { actions.onMemoryPolicy(snapshot.memoryPolicy) }, spaced())
 
         content.addView(section("MAINTENANCE"))
         content.addView(Ui.text(context, "Suppressions de profils en attente : ${snapshot.pendingDeletions}", 14f, Ui.TEXT))
         content.addView(Ui.button(context, "Rechercher les profils orphelins") { actions.onOrphans() }, spaced())
-        content.addView(Ui.button(context, "Quitter complètement (finalise les suppressions)") { actions.onQuitCompletely() }, spaced())
+
+        content.addView(section("LABORATOIRE D'ISOLATION"))
+        content.addView(Ui.button(context, "Laboratoire d'isolation des profils") { actions.onOpenLab() }, spaced())
 
         content.addView(section("DIAGNOSTIC"))
-        content.addView(Ui.button(context, "Laboratoire d'isolation des profils") { actions.onOpenLab() }, spaced())
         content.addView(Ui.button(context, "Copier le diagnostic") { actions.onCopyDiagnostics() }, spaced())
+
+        content.addView(section("QUITTER"))
+        content.addView(Ui.button(context, "Quitter complètement (finalise les suppressions)") { actions.onQuitCompletely() }, spaced())
     }
 
     private fun header(): View {
@@ -105,9 +129,21 @@ class HubOverlay(
     }
 
     private fun section(label: String): View {
-        val view = Ui.text(context, label, 12f, Ui.MUTED, bold = true)
+        val view = Ui.text(context, label, 12f, Ui.CYAN, bold = true)
+        view.letterSpacing = 0.08f
         view.setPadding(0, Ui.dp(context, 20), 0, Ui.dp(context, 8))
         return view
+    }
+
+    /** Case cochée = la fenêtre de fin de liste est proposée ; décochée = le balayage boucle sur la première instance. */
+    private fun endOfListSwitch(): View {
+        val toggle = Switch(context)
+        toggle.text = "Proposer de créer une instance au bout de la liste"
+        toggle.textSize = 14f
+        toggle.setTextColor(Ui.TEXT)
+        toggle.isChecked = !prefs.hideEndOfListDialog
+        toggle.setOnCheckedChangeListener { _, checked -> prefs.hideEndOfListDialog = !checked }
+        return toggle
     }
 
     private fun banner(message: String, color: Int, action: String?, onAction: () -> Unit): View {
@@ -157,5 +193,9 @@ class HubOverlay(
         val params = LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP)
         params.topMargin = Ui.dp(context, 8)
         return params
+    }
+
+    private companion object {
+        const val FADE_MS = 140L
     }
 }

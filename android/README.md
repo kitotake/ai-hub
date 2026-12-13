@@ -77,6 +77,15 @@ ui/        écran natif, Hub, dialogues, MainActivity (assemblage, aucune règle
 | suppression, lien collé, mémoire, orphelins (noms exacts non lus dans le dépôt d'origine) | `remove`, `navigate`, `setMemoryPolicy`, `scanOrphans` / `purgeOrphans` |
 | état / événements (`revision` croissante) | `snapshot()` + `addListener` |
 
+## Interface mobile (refonte, étape 1)
+
+- **Identité** : noir OLED, surfaces anthracite chaud, orange cuivré `#C2410C` (actions principales, texte blanc dessus), orange clair `#FB923C` (anneaux), cyan (titres, progression), jaune (avertissements). Rouge réservé aux boutons « Fermer » et aux actions destructives.
+- **Barre du haut** : ☰ (menu AI Hub), instance active, « + » épinglé (toujours visible), ⋮. Le menu ⋮ regroupe : actualiser, accueil du fournisseur, ouvrir dans le navigateur, coller un lien, gérer l'instance, adresse e-mail du téléphone, ajouter, menu AI Hub.
+- **Navigation verticale** : balayage vers le haut = instance suivante, vers le bas = précédente, dans l'ordre du Hub. Le geste se fait sur le **rail** (colonne à droite de la page, un point par instance) ou sur le **titre** de la barre du haut, jamais sur la page : les pages de chat défilent en interne, un balayage capté sur la page entrerait en conflit avec leur défilement. Seule l'instance affichée change ; aucun profil, cookie ni WebView n'est touché. Accessibilité : le rail expose « défiler vers l'avant / l'arrière » à TalkBack.
+- **Fin de liste** : un balayage vers le haut sur la dernière instance ouvre une fenêtre « Créer une nouvelle instance » avec la case « Ne plus afficher cette page ». Une fois cochée, le réglage est enregistré (SharedPreferences, fichier `aihub_prefs`, séparé de l'état des comptes) et le balayage revient à la première instance. Menu AI Hub, section Paramètres : l'interrupteur le réactive.
+- **Menu AI Hub** : gestion des instances, paramètres, gestion de la mémoire, maintenance, laboratoire d'isolation, diagnostic, quitter. Les outils J1 sont conservés.
+- **Code** : logique pure testée sur JVM (`InstanceNavigator`, `SwipeRule`, `HubPreferences`) ; affichage dans `TopBar`, `MainScreen`, `VerticalSwipe`, `EndOfListDialog`, `HubOverlay`.
+
 ## Écarts et inconnues assumés
 
 - **Fournisseurs** : identifiants, URL d'accueil et domaines sont écrits d'après le README d'origine, **pas copiés de `src/providers.ts`** (non lu). À réconcilier.
