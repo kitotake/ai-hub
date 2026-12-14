@@ -1,20 +1,20 @@
 package dev.aihub.android.ui
 
 import android.content.Context
-import android.graphics.Color
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.PopupMenu
 import android.widget.TextView
 
 /**
- * Barre du haut : ☰ (menu AI Hub), instance active, « + » épinglé (toujours visible) et menu ⋮.
+ * Barre du haut : ☰ (menu AI Hub), logo compact, instance active, « + » épinglé (toujours visible) et menu ⋮.
  * Recharger, accueil, navigateur, lien collé, gestion de l'instance et adresse e-mail du téléphone sont regroupés dans le menu ⋮.
  * Le titre sert aussi de zone de balayage vertical (instance suivante / précédente).
  */
-class TopBar(private val context: Context, private val actions: ScreenActions) {
+class TopBar(private val context: Context, private val actions: ScreenActions, swipe: SwipeSurface.Listener) {
     val view = LinearLayout(context)
     private val title = Ui.text(context, "AI Hub", 16f, Ui.TEXT, bold = true)
     private val subtitle = Ui.text(context, "", 12f, Ui.MUTED)
@@ -24,10 +24,15 @@ class TopBar(private val context: Context, private val actions: ScreenActions) {
     init {
         view.orientation = LinearLayout.HORIZONTAL
         view.gravity = Gravity.CENTER_VERTICAL
-        view.setBackgroundColor(Ui.SURFACE)
+        view.setBackgroundColor(Ui.BG)
         view.setPadding(Ui.dp(context, 4), 0, Ui.dp(context, 4), 0)
 
         view.addView(iconButton("☰", "Menu AI Hub") { actions.onOpenHub() })
+
+        val logo = LogoView(context)
+        val logoParams = LinearLayout.LayoutParams(Ui.dp(context, 24), Ui.dp(context, 24))
+        logoParams.setMargins(Ui.dp(context, 2), 0, Ui.dp(context, 6), 0)
+        view.addView(logo, logoParams)
 
         title.maxLines = 1
         title.ellipsize = TextUtils.TruncateAt.END
@@ -36,11 +41,11 @@ class TopBar(private val context: Context, private val actions: ScreenActions) {
         val texts = LinearLayout(context)
         texts.orientation = LinearLayout.VERTICAL
         texts.gravity = Gravity.CENTER_VERTICAL
-        texts.setPadding(Ui.dp(context, 6), 0, Ui.dp(context, 6), 0)
         texts.addView(title)
         texts.addView(subtitle)
-        texts.setOnTouchListener(VerticalSwipe(context) { actions.onSwipe(it) })
-        view.addView(texts, LinearLayout.LayoutParams(0, Ui.MATCH, 1f))
+        val zone = SwipeSurface(context, 1, swipe)
+        zone.addView(texts, FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH))
+        view.addView(zone, LinearLayout.LayoutParams(0, Ui.MATCH, 1f))
 
         view.addView(addButton())
         view.addView(overflow)
@@ -82,7 +87,7 @@ class TopBar(private val context: Context, private val actions: ScreenActions) {
     }
 
     private fun addButton(): View {
-        val button = Ui.text(context, "+", 24f, Color.WHITE, bold = true)
+        val button = Ui.text(context, "+", 24f, Ui.WHITE, bold = true)
         button.gravity = Gravity.CENTER
         button.contentDescription = "Ajouter une instance"
         button.background = Ui.circle(Ui.ORANGE)

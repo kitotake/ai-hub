@@ -94,6 +94,18 @@ class MainActivity : Activity(), ScreenActions, HubActions {
     override fun onResume() {
         super.onResume()
         engine.restoreActive()
+        showSwipeHintOnce()
+    }
+
+    /** Montre une seule fois où balayer pour changer d'instance (dès qu'il y en a au moins deux). */
+    private fun showSwipeHintOnce() {
+        if (prefs.swipeHintShown || engine.snapshot().accounts.size < 2) return
+        prefs.swipeHintShown = true
+        Ui.toast(
+            this,
+            "Astuce : pour changer d'instance, balayez vers le haut ou le bas sur la barre du bas ou le rail de droite, " +
+                "ou à deux doigts sur la page."
+        )
     }
 
     override fun onPause() {
@@ -128,9 +140,12 @@ class MainActivity : Activity(), ScreenActions, HubActions {
         dialogs.addInstance()
     }
 
+    override fun onAddProvider(providerId: String) {
+        val provider = Providers.all.firstOrNull { it.id == providerId } ?: return
+        dialogs.addInstanceFor(provider)
+    }
+
     override fun onOpenHub() {
-        // Le réglage « fin de liste » peut avoir changé depuis sa fenêtre dédiée sans événement du moteur : on relit l'état avant d'afficher.
-        hub.render(engine.snapshot())
         hub.show()
     }
 
@@ -172,18 +187,23 @@ class MainActivity : Activity(), ScreenActions, HubActions {
      * WebView n'est créé ou détruit ici (une instance jamais ouverte est ouverte par le moteur, comme avec une puce du bas).
      */
     override fun onSwipe(direction: Int) {
-        if (hub.isShown() || lab.isShown()) return
+        if (hub.isShown() || lab.isShown()) {
+            screen.resetDrag()
+            return
+        }
         val snapshot = engine.snapshot()
         val ids = snapshot.accounts.map { it.id }
         val step = if (direction > 0) {
-            // Limite d'instances atteinte : « en créer une » échouerait, donc on boucle au lieu de proposer la fenêtre.
-            InstanceNavigator.next(ids, snapshot.activeId, prefs.hideEndOfListDialog || ids.size >= MAX_ACCOUNTS)
+            InstanceNavigator.next(ids, snapshot.activeId, prefs.hideEndOfListDialog)
         } else {
             InstanceNavigator.previous(ids, snapshot.activeId)
         }
         when (step) {
             is NavStep.Go -> Ui.guard(this) { engine.select(step.id) }
-            NavStep.EndOfList -> endDialog.show()
+            NavStep.EndOfList -> {
+                screen.resetDrag()
+                endDialog.show()
+            }
             NavStep.Stay -> screen.bounce(direction)
         }
     }

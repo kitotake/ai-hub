@@ -7,6 +7,7 @@ import android.content.Context
 import android.text.InputFilter
 import android.view.View
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.GridLayout
 import dev.aihub.android.core.Account
 import dev.aihub.android.core.HubEngine
@@ -29,6 +30,11 @@ class HubDialogs(
             .setTitle("Choisir un fournisseur")
             .setItems(labels) { _, which -> askName(providers[which]) }
             .show()
+    }
+
+    /** Ajoute une instance du fournisseur choisi depuis l'accueil, sans repasser par la liste. */
+    fun addInstanceFor(provider: Provider) {
+        askName(provider)
     }
 
     fun instanceMenu(account: Account, index: Int, count: Int) {
@@ -153,9 +159,13 @@ class HubDialogs(
         input.setSingleLine(true)
         input.setText(initial)
         input.setSelection(input.text.length)
+        Ui.styleInput(activity, input)
+        val box = FrameLayout(activity)
+        box.setPadding(Ui.dp(activity, 20), Ui.dp(activity, 8), Ui.dp(activity, 20), 0)
+        box.addView(input, FrameLayout.LayoutParams(Ui.MATCH, Ui.WRAP))
         AlertDialog.Builder(activity)
             .setTitle(title)
-            .setView(input)
+            .setView(box)
             .setPositiveButton("OK") { _, _ -> onOk(input.text.toString()) }
             .setNegativeButton("Annuler", null)
             .show()
