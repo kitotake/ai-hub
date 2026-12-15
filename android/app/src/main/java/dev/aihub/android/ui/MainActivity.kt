@@ -146,6 +146,8 @@ class MainActivity : Activity(), ScreenActions, HubActions {
     }
 
     override fun onOpenHub() {
+        // Le réglage « fin de liste » peut avoir changé depuis sa fenêtre dédiée sans événement du moteur : on relit l'état avant d'afficher.
+        hub.render(engine.snapshot())
         hub.show()
     }
 
@@ -194,7 +196,8 @@ class MainActivity : Activity(), ScreenActions, HubActions {
         val snapshot = engine.snapshot()
         val ids = snapshot.accounts.map { it.id }
         val step = if (direction > 0) {
-            InstanceNavigator.next(ids, snapshot.activeId, prefs.hideEndOfListDialog)
+            // Limite d'instances atteinte : « en créer une » échouerait, donc on boucle au lieu de proposer la fenêtre.
+            InstanceNavigator.next(ids, snapshot.activeId, prefs.hideEndOfListDialog || ids.size >= MAX_ACCOUNTS)
         } else {
             InstanceNavigator.previous(ids, snapshot.activeId)
         }

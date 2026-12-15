@@ -1,7 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="aihub_bg">#000000</color>
-    <color name="aihub_surface_high">#1C1A18</color>
-    <color name="aihub_accent">#FB923C</color>
+    <!-- Palette officielle : mêmes valeurs que core/ThemePalette.kt (ThemePaletteTest vérifie l'égalité). -->
+    <color name="aihub_bg">#080706</color>
+    <color name="aihub_bg_alt">#100D0A</color>
+    <color name="aihub_card">#17110D</color>
+    <color name="aihub_elevated">#21160F</color>
+    <color name="aihub_burnt">#B84A08</color>
+    <color name="aihub_copper">#8C3B16</color>
+    <color name="aihub_amber">#D47720</color>
+    <color name="aihub_text">#F2ECE5</color>
+    <color name="aihub_text_muted">#A69A90</color>
+    <color name="aihub_border">#382419</color>
+    <color name="aihub_success">#39966A</color>
+    <color name="aihub_error">#CF554B</color>
+    <!-- Icône du lanceur : inchangée. -->
     <color name="ic_launcher_background">#0F1115</color>
 </resources>

@@ -6,6 +6,8 @@ target/
 benchmark-results.csv
 tests/ui/.out
 
+/erreur/
+
 # Android signing keys and local backups
 *.keystore
 *.jks

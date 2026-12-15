@@ -1,8 +1,8 @@
 package dev.aihub.android.web
 
 import android.annotation.SuppressLint
-import android.graphics.Color
 import android.webkit.WebView
+import dev.aihub.android.core.ThemePalette
 
 object WebViewSetup {
     /**
@@ -17,6 +17,6 @@ object WebViewSetup {
         settings.allowFileAccess = false
         settings.allowContentAccess = false
         settings.setSupportMultipleWindows(true)
-        webView.setBackgroundColor(Color.parseColor("#0F1115"))
+        webView.setBackgroundColor(ThemePalette.BG)
     }
 }

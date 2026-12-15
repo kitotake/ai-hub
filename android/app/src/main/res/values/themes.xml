@@ -4,8 +4,29 @@
         <item name="android:windowBackground">@color/aihub_bg</item>
         <item name="android:statusBarColor">@color/aihub_bg</item>
         <item name="android:navigationBarColor">@color/aihub_bg</item>
-        <item name="android:colorAccent">@color/aihub_accent</item>
-        <item name="android:colorControlActivated">@color/aihub_accent</item>
-        <item name="android:colorBackgroundFloating">@color/aihub_surface_high</item>
+        <item name="android:colorAccent">@color/aihub_amber</item>
+        <item name="android:colorControlActivated">@color/aihub_burnt</item>
+        <item name="android:colorControlNormal">@color/aihub_text_muted</item>
+        <item name="android:colorBackgroundFloating">@color/aihub_card</item>
+        <item name="android:textColorPrimary">@color/aihub_text</item>
+        <item name="android:textColorSecondary">@color/aihub_text_muted</item>
+        <item name="android:alertDialogTheme">@style/Theme.AiHub.Dialog</item>
+        <item name="android:popupMenuStyle">@style/Widget.AiHub.PopupMenu</item>
+    </style>
+
+    <!-- Fenêtres de dialogue : carte sombre aux coins arrondis, boutons en ambre, cases et interrupteurs en orange brûlé. -->
+    <style name="Theme.AiHub.Dialog" parent="android:Theme.Material.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/dialog_background</item>
+        <item name="android:colorBackground">@color/aihub_card</item>
+        <item name="android:colorBackgroundFloating">@color/aihub_card</item>
+        <item name="android:colorAccent">@color/aihub_amber</item>
+        <item name="android:colorControlActivated">@color/aihub_burnt</item>
+        <item name="android:colorControlNormal">@color/aihub_text_muted</item>
+        <item name="android:textColorPrimary">@color/aihub_text</item>
+        <item name="android:textColorSecondary">@color/aihub_text_muted</item>
+    </style>
+
+    <style name="Widget.AiHub.PopupMenu" parent="android:Widget.Material.PopupMenu">
+        <item name="android:popupBackground">@drawable/popup_background</item>
     </style>
 </resources>
