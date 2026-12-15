@@ -27,6 +27,15 @@ class HubPreferencesTest {
     }
 
     @Test
+    fun theSwipeHintIsShownOnlyOnce() {
+        val store = MemoryStore()
+        assertFalse(HubPreferences(store).swipeHintShown)
+        HubPreferences(store).swipeHintShown = true
+        assertTrue(HubPreferences(store).swipeHintShown)
+        assertFalse(HubPreferences(store).hideEndOfListDialog)
+    }
+
+    @Test
     fun theDialogCanBeReEnabled() {
         val store = MemoryStore()
         val prefs = HubPreferences(store)

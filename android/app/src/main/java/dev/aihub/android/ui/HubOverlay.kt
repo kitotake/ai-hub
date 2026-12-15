@@ -1,7 +1,6 @@
 package dev.aihub.android.ui
 
 import android.content.Context
-import android.graphics.Color
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
@@ -92,22 +91,28 @@ class HubOverlay(
         content.addView(Ui.primaryButton(context, "+  Ajouter une instance") { actions.onAddInstance() }, spaced())
 
         content.addView(section("PARAMÈTRES"))
-        content.addView(endOfListSwitch(), spaced())
-        content.addView(
+        val settings = Ui.card(context)
+        settings.addView(endOfListSwitch())
+        settings.addView(
             Ui.text(
                 context,
                 "Désactivé : au bout de la liste, un balayage vers le haut revient à la première instance.",
                 12f, Ui.MUTED
             )
         )
+        content.addView(settings, spaced())
 
         content.addView(section("GESTION DE LA MÉMOIRE"))
-        content.addView(Ui.text(context, StatusText.policyLabel(snapshot.memoryPolicy), 14f, Ui.TEXT))
-        content.addView(Ui.button(context, "Modifier la politique mémoire") { actions.onMemoryPolicy(snapshot.memoryPolicy) }, spaced())
+        val memory = Ui.card(context)
+        memory.addView(Ui.text(context, StatusText.policyLabel(snapshot.memoryPolicy), 14f, Ui.TEXT))
+        memory.addView(Ui.button(context, "Modifier la politique mémoire") { actions.onMemoryPolicy(snapshot.memoryPolicy) }, spaced())
+        content.addView(memory, spaced())
 
         content.addView(section("MAINTENANCE"))
-        content.addView(Ui.text(context, "Suppressions de profils en attente : ${snapshot.pendingDeletions}", 14f, Ui.TEXT))
-        content.addView(Ui.button(context, "Rechercher les profils orphelins") { actions.onOrphans() }, spaced())
+        val maintenance = Ui.card(context)
+        maintenance.addView(Ui.text(context, "Suppressions de profils en attente : ${snapshot.pendingDeletions}", 14f, Ui.TEXT))
+        maintenance.addView(Ui.button(context, "Rechercher les profils orphelins") { actions.onOrphans() }, spaced())
+        content.addView(maintenance, spaced())
 
         content.addView(section("LABORATOIRE D'ISOLATION"))
         content.addView(Ui.button(context, "Laboratoire d'isolation des profils") { actions.onOpenLab() }, spaced())
@@ -123,13 +128,16 @@ class HubOverlay(
         val bar = LinearLayout(context)
         bar.orientation = LinearLayout.HORIZONTAL
         bar.gravity = Gravity.CENTER_VERTICAL
-        bar.addView(Ui.text(context, "AI Hub", 22f, Ui.TEXT, bold = true), LinearLayout.LayoutParams(0, Ui.WRAP, 1f))
+        bar.addView(LogoView(context), LinearLayout.LayoutParams(Ui.dp(context, 40), Ui.dp(context, 40)))
+        val title = Ui.text(context, "AI Hub", 24f, Ui.TEXT, bold = true)
+        title.setPadding(Ui.dp(context, 12), 0, 0, 0)
+        bar.addView(title, LinearLayout.LayoutParams(0, Ui.WRAP, 1f))
         bar.addView(Ui.closeButton(context, "Fermer") { actions.onCloseHub() })
         return bar
     }
 
     private fun section(label: String): View {
-        val view = Ui.text(context, label, 12f, Ui.CYAN, bold = true)
+        val view = Ui.text(context, label, 12f, Ui.AMBER, bold = true)
         view.letterSpacing = 0.08f
         view.setPadding(0, Ui.dp(context, 20), 0, Ui.dp(context, 8))
         return view
@@ -165,10 +173,11 @@ class HubOverlay(
         row.orientation = LinearLayout.HORIZONTAL
         row.gravity = Gravity.CENTER_VERTICAL
         row.setPadding(Ui.dp(context, 12), Ui.dp(context, 10), Ui.dp(context, 4), Ui.dp(context, 10))
-        row.background = Ui.rounded(Ui.SURFACE, Ui.dp(context, 12).toFloat())
+        val active = account.id == snapshot.activeId
+        row.background = Ui.cardBackground(context, stroke = if (active) Ui.AMBER else Ui.BORDER)
         row.setOnClickListener { actions.onSelectInstance(account.id) }
 
-        val avatar = Ui.text(context, (index + 1).toString(), 15f, Color.WHITE, bold = true)
+        val avatar = Ui.text(context, (index + 1).toString(), 15f, Ui.WHITE, bold = true)
         avatar.gravity = Gravity.CENTER
         avatar.background = Ui.circle(Ui.hueColor(account.hue))
         row.addView(avatar, LinearLayout.LayoutParams(Ui.dp(context, 40), Ui.dp(context, 40)))

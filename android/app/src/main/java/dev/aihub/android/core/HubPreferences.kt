@@ -14,7 +14,13 @@ class HubPreferences(private val store: PreferenceStore) {
         get() = store.getBoolean(KEY_HIDE_END_DIALOG, false)
         set(value) = store.putBoolean(KEY_HIDE_END_DIALOG, value)
 
+    /** L'astuce « où balayer pour changer d'instance » n'est montrée qu'une fois. */
+    var swipeHintShown: Boolean
+        get() = store.getBoolean(KEY_SWIPE_HINT, false)
+        set(value) = store.putBoolean(KEY_SWIPE_HINT, value)
+
     private companion object {
         const val KEY_HIDE_END_DIALOG = "hide_end_of_list_dialog"
+        const val KEY_SWIPE_HINT = "swipe_hint_shown"
     }
 }
