@@ -1,4 +1,4 @@
-# Lance en local les mêmes contrôles que la CI. À exécuter avant chaque commit.
+﻿# Lance en local les mêmes contrôles que la CI. À exécuter avant chaque commit.
 # Première fois pour les tests UI : npx playwright install chromium
 $ErrorActionPreference = 'Stop'
 
