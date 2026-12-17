@@ -1,4 +1,3 @@
-```gitignore
 /node_modules
 /dist
 target/
@@ -16,6 +15,5 @@ tests/ui/.out
 # Local build artifacts
 **/build/
 .gradle/
-```
 /_integration/
 files.txt
