@@ -53,7 +53,7 @@ object Ui {
 
     fun dp(context: Context, value: Int): Int = (value * context.resources.displayMetrics.density + 0.5f).toInt()
 
-    fun hueColor(hue: Int): Int = Color.HSVToColor(floatArrayOf(hue.toFloat(), 0.55f, 0.62f))
+    fun hueColor(hue: Int): Int = Color.HSVToColor(floatArrayOf(hue.toFloat(), 0.55f, 0.45f))
 
     fun rounded(color: Int, radiusPx: Float): GradientDrawable {
         val drawable = GradientDrawable()
