@@ -1,8 +1,7 @@
 # AI Hub Android — prototype J1
 
-> **État honnête.** Ce code a été écrit dans un environnement sans SDK Android, sans Gradle, sans compilateur Kotlin et sans réseau.
-> Il n'a donc **jamais été compilé** ni lancé sur un téléphone. Ce qui a été réellement exécuté est listé en bas de ce fichier.
-> Le premier vrai verdict de compilation viendra de GitHub Actions.
+> **Etat.** Ce code est compile et ses tests JUnit sont executes par GitHub Actions (workflow `android.yml` : `:app:assembleDebug`, puis `:app:testDebugUnitTest`).
+> Son comportement sur telephone se verifie avec `docs/J1-TEST-PROTOCOL.md`. Ce qui a ete reellement execute, et ou, est liste en bas de ce fichier.
 
 ## Ce que c'est
 
@@ -119,8 +118,8 @@ Dépendances de test : `junit:junit:4.13.2`, `org.json:json:20240303`.
 
 | Vérifié par exécution | Non vérifié |
 |---|---|
-| La page `assets/lab/probe.html` dans Chromium headless : écriture/lecture des 4 stockages, isolation entre deux profils, témoin « même profil », persistance après relance | **Toute la compilation Kotlin/Gradle** |
-| Syntaxe du workflow YAML, des XML, équilibre des accolades, résolution des imports internes | Les tests JUnit (écrits, jamais lancés) |
+| La page `assets/lab/probe.html` dans Chromium headless : écriture/lecture des 4 stockages, isolation entre deux profils, témoin « même profil », persistance après relance | **Toute la compilation Kotlin/Gradle** (desormais executee par la CI) |
+| Syntaxe du workflow YAML, des XML, équilibre des accolades, résolution des imports internes | Les tests JUnit (desormais executes par la CI) |
 | Valeurs attendues des tests calculées par une implémentation de référence Python indépendante | Tout comportement d'Android WebView sur un vrai téléphone |
 
 Documentation des faits de plateforme et de leurs sources : `docs/platform-facts.md`. Protocole de test sur téléphone : `docs/J1-TEST-PROTOCOL.md`.
