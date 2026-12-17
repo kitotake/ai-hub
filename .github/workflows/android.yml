@@ -100,7 +100,6 @@ jobs:
       - name: Unit tests
         id: tests
         working-directory: android
-        continue-on-error: true
         run: gradle --no-daemon :app:testDebugUnitTest
 
       - name: Report unit test outcome
