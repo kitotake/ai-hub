@@ -13,6 +13,8 @@ interface Props {
 export function AccountList({ hub, accounts, active, compact }: Props) {
   const listRef = useRef<HTMLUListElement>(null);
   const previousCount = useRef(accounts.length);
+  const refocusMore = useRef<{ id: string; at: number } | null>(null);
+  const order = accounts.map((a) => a.id).join(",");
 
   // A deleted row takes the focused button with it: hand focus to the list (or "Add") instead of <body>.
   useEffect(() => {
@@ -27,9 +29,24 @@ export function AccountList({ hub, accounts, active, compact }: Props) {
     target?.focus();
   }, [accounts.length]);
 
+  // Moving an instance down makes React move its DOM node, which drops keyboard focus on <body>: give focus back
+  // to the options button of the instance that was just moved (only when focus is really lost, and only briefly).
+  useEffect(() => {
+    const pending = refocusMore.current;
+    if (!pending) return;
+    refocusMore.current = null;
+    if (Date.now() - pending.at > 3000 || !document.hasFocus()) return;
+    const lost = document.activeElement === null || document.activeElement === document.body;
+    if (!lost) return;
+    listRef.current?.querySelector<HTMLButtonElement>(`li[data-account-id="${pending.id}"] button.more`)?.focus();
+  }, [order]);
+
   // Arrow keys move between instances; Enter/Space activate (native button behaviour).
+  // Only keys pressed on an instance button count: the rename field and the options menu live inside this list
+  // too and keep their own keys (a focus jump out of the rename field would also blur it, and so save it).
   const onKeyDown = (e: KeyboardEvent<HTMLUListElement>) => {
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    if (!(e.target instanceof HTMLElement) || !e.target.matches("button.pick")) return;
     const picks = Array.from(listRef.current?.querySelectorAll<HTMLButtonElement>("button.pick:not(:disabled)") ?? []);
     if (picks.length === 0) return;
     const at = picks.findIndex((b) => b === document.activeElement);
@@ -58,7 +75,10 @@ export function AccountList({ hub, accounts, active, compact }: Props) {
           onSelect={() => void hub.select(a.id)}
           onRename={(name) => hub.rename(a.id, name)}
           onRecolor={(hue) => void hub.recolor(a.id, hue)}
-          onMove={(direction) => void hub.move(a.id, direction)}
+          onMove={(direction) => {
+            refocusMore.current = { id: a.id, at: Date.now() };
+            void hub.move(a.id, direction);
+          }}
           onDelete={() => void hub.remove(a.id)}
         />
       ))}

@@ -62,6 +62,8 @@ export function AccountItem({
   const cancelled = useRef(false);
   const rowRef = useRef<HTMLLIElement>(null);
   const wasEditing = useRef(false);
+  const moreRef = useRef<HTMLButtonElement>(null);
+  const restoreFocus = useRef(false);
 
   useEffect(() => {
     if (editing) inputRef.current?.select();
@@ -72,6 +74,19 @@ export function AccountItem({
     if (wasEditing.current && !editing) rowRef.current?.querySelector<HTMLButtonElement>("button.pick")?.focus();
     wasEditing.current = editing;
   }, [editing]);
+
+  // Closing the options menu from the keyboard (Escape) or after a choice puts focus back on its "More options"
+  // button: the focused menu item disappears with the menu, and focus would otherwise fall back to <body>.
+  useEffect(() => {
+    if (menuOpen || !restoreFocus.current) return;
+    restoreFocus.current = false;
+    moreRef.current?.focus();
+  }, [menuOpen]);
+
+  const closeMenu = () => {
+    restoreFocus.current = true;
+    setMenuOpen(false);
+  };
 
   // The delete confirmation expires by itself so a stray second click cannot wipe an account.
   useEffect(() => {
@@ -84,6 +99,7 @@ export function AccountItem({
     if (!menuOpen) return undefined;
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
+        restoreFocus.current = true;
         setMenuOpen(false);
         setConfirming(false);
       }
@@ -149,7 +165,7 @@ export function AccountItem({
   }
 
   return (
-    <li ref={rowRef} className={`account${active ? " active" : ""}${busy ? " busy" : ""}`}>
+    <li ref={rowRef} data-account-id={account.id} className={`account${active ? " active" : ""}${busy ? " busy" : ""}`}>
       {editing ? (
         <div className="rename">
           {avatar}
@@ -186,6 +202,7 @@ export function AccountItem({
       {!editing && (
         <>
           <button
+            ref={moreRef}
             type="button"
             className="icon more"
             onClick={() => setMenuOpen((open) => !open)}
@@ -201,10 +218,10 @@ export function AccountItem({
               <button type="button" onClick={startEdit} aria-label={`Rename ${account.name}`}>
                 <Icon name="pencil" size={14} /> Rename
               </button>
-              <button type="button" onClick={() => { setMenuOpen(false); onMove(-1); }} disabled={!canMoveUp || busy}>
+              <button type="button" onClick={() => { closeMenu(); onMove(-1); }} disabled={!canMoveUp || busy}>
                 Move up
               </button>
-              <button type="button" onClick={() => { setMenuOpen(false); onMove(1); }} disabled={!canMoveDown || busy}>
+              <button type="button" onClick={() => { closeMenu(); onMove(1); }} disabled={!canMoveDown || busy}>
                 Move down
               </button>
               <div className="color-options" role="group" aria-label={`Color for ${account.name}`}>
@@ -214,7 +231,7 @@ export function AccountItem({
                     type="button"
                     className={`color-swatch${account.hue === color.hue ? " selected" : ""}`}
                     style={hueVars(color.hue)}
-                    onClick={() => { setMenuOpen(false); onRecolor(color.hue); }}
+                    onClick={() => { closeMenu(); onRecolor(color.hue); }}
                     title={color.label}
                     aria-label={`Set ${account.name} color to ${color.label}`}
                     aria-pressed={account.hue === color.hue}
