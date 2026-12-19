@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { Hub } from "../hooks/useHub";
 import type { Snapshot } from "../api";
 import type { ProviderId } from "../providers";
@@ -15,8 +15,15 @@ interface Props {
 
 export function Sidebar({ hub, snap }: Props) {
   const [pickingProvider, setPickingProvider] = useState(false);
+  const addRef = useRef<HTMLButtonElement>(null);
   const active = snap.accounts.find((a) => a.id === snap.active) ?? null;
   const compact = snap.compact;
+
+  // Closing the provider picker (Escape, Cancel or a choice) returns keyboard focus to "Add instance".
+  const closePicker = () => {
+    setPickingProvider(false);
+    addRef.current?.focus();
+  };
 
   return (
     <div className={`sidebar${compact ? " compact" : ""}`}>
@@ -41,6 +48,7 @@ export function Sidebar({ hub, snap }: Props) {
         <AccountList hub={hub} accounts={snap.accounts} active={snap.active} compact={compact} />
         <div className="add-wrap">
           <button
+            ref={addRef}
             className="add"
             onClick={() => {
               if (compact) void hub.setCompact(false);
@@ -57,9 +65,9 @@ export function Sidebar({ hub, snap }: Props) {
           {pickingProvider && (
             <ProviderPicker
               busy={hub.pending !== null}
-              onClose={() => setPickingProvider(false)}
+              onClose={closePicker}
               onPick={(provider: ProviderId) => {
-                setPickingProvider(false);
+                closePicker();
                 void hub.create(provider);
               }}
             />
