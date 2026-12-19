@@ -528,3 +528,63 @@ test("U29 recovery notice from the initial snapshot appears in the sidebar", () 
     },
     { init: () => { window.__initialNotice = "Settings were recovered. Profile purge is disabled to protect sessions."; } },
   ));
+
+test("U30 arrow keys inside the rename field neither leave it nor save it", () =>
+  scenario(async (page, h) => {
+    await h.reveal("Claude 1");
+    await page.getByRole("button", { name: "Rename Claude 1" }).click();
+    const field = page.getByLabel("New name for Claude 1");
+    await field.fill("Draft name");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowUp");
+    assert.equal(await page.evaluate(() => document.activeElement?.tagName), "INPUT");
+    assert.equal(await field.inputValue(), "Draft name");
+    assert.equal((await h.calls()).filter((c) => c === "rename_account").length, 0);
+  }));
+
+test("U31 arrow keys inside the options menu keep focus in the menu", () =>
+  scenario(async (page, h) => {
+    await h.reveal("Claude 1");
+    await page.getByRole("button", { name: "Rename Claude 1" }).focus();
+    await page.keyboard.press("ArrowDown");
+    assert.equal(await page.evaluate(() => Boolean(document.activeElement?.closest(".options-menu"))), true);
+  }));
+
+test("U32 Escape closes the options menu and returns focus to its button", () =>
+  scenario(async (page, h) => {
+    await h.reveal("Claude 1");
+    await page.getByRole("button", { name: "Rename Claude 1" }).focus();
+    await page.keyboard.press("Escape");
+    await page.locator(".options-menu").waitFor({ state: "detached" });
+    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "More options for Claude 1");
+  }));
+
+test("U33 choosing a color or moving an instance returns focus to its options button", () =>
+  scenario(async (page, h) => {
+    const moreFocused = () =>
+      page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "More options for Claude 1");
+    await h.reveal("Claude 1");
+    await page.getByRole("button", { name: /^Set Claude 1 color to/ }).first().click();
+    await moreFocused();
+
+    await h.reveal("Claude 1");
+    await page.getByRole("button", { name: "Move down", exact: true }).click();
+    await page.waitForFunction(() => document.querySelector("li.account:last-child")?.textContent.includes("Claude 1"));
+    await moreFocused();
+  }));
+
+test("U34 closing the provider picker returns focus to Add instance", () =>
+  scenario(async (page) => {
+    const focusedLabel = () => page.evaluate(() => document.activeElement?.getAttribute("aria-label"));
+    const add = page.getByRole("button", { name: "Add instance" });
+    await add.click();
+    await page.getByRole("dialog").waitFor();
+    await page.keyboard.press("Escape");
+    await page.getByRole("dialog").waitFor({ state: "detached" });
+    assert.equal(await focusedLabel(), "Add instance");
+
+    await add.click();
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await page.getByRole("dialog").waitFor({ state: "detached" });
+    assert.equal(await focusedLabel(), "Add instance");
+  }));
