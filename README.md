@@ -270,3 +270,10 @@ CI workflow, Vite tweaks (ignore `src-tauri`, `chrome110` target), security mode
 Added afterwards: `compat.rs` adapter (single fix point for unverified APIs), window-size persistence (+ Rust unit test, NOT RUN), `get_diagnostics`,
 focus management and live region (each proven by a failing mutation), project-level consistency checks (versions, identifier, capability scope, features, CSP).
 Docs pass: `WebviewBuilder` / `NewWindowResponse` signatures verified against docs.rs 2.13.0; added `docs/API-VERIFICATION.md`, tests T15 (in-page Copy) and T16 (downloads).
+
+## 13. AI Companion (in progress)
+
+A virtual-companion feature (friend, confidant, partner) with calls **only on the user's request** is being added in phases.
+Phase 1 is a pure core plus a data contract shared by Rust, Kotlin and TypeScript: `crates/ai-companion-core/`,
+`contract/companion/` and `src/companion/contract.ts`. Nothing is wired into the app or the UI yet.
+Status, default decisions and open questions: `docs/COMPANION.md`.

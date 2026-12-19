@@ -43,6 +43,23 @@ jobs:
       - run: cargo clippy --manifest-path crates/ai-hub-logic/Cargo.toml --all-targets --locked -- -D warnings
       - run: cargo test --manifest-path crates/ai-hub-logic/Cargo.toml --locked
 
+  companion:
+    # Noyau AI Companion (Rust pur, sans Tauri) : règles d'appel, disponibilités, profil, mémoire.
+    # Rejoue contract/companion/, le contrat partagé avec le Kotlin (android.yml) et le TypeScript (web).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: node scripts/check-lock.mjs crates/ai-companion-core/Cargo.toml crates/ai-companion-core/Cargo.lock
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: crates/ai-companion-core
+      - run: cargo fmt --manifest-path crates/ai-companion-core/Cargo.toml --check
+      - run: cargo clippy --manifest-path crates/ai-companion-core/Cargo.toml --all-targets --locked -- -D warnings
+      - run: cargo test --manifest-path crates/ai-companion-core/Cargo.toml --locked
+
   tauri-windows:
     runs-on: windows-latest
     needs: [web]
