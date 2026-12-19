@@ -1,0 +1,17 @@
+{
+  "description": "Formats de la mémoire sur disque. Chaque état doit survivre à lecture, validation puis écriture, à l'identique. allowed_kinds suit l'ordre de vocabulary.json.",
+  "states": {
+    "off_by_default": {
+      "settings": {"enabled": false, "allowed_kinds": ["name", "preference", "interest", "habit", "topic", "goal", "relational_preference"]},
+      "items": []
+    },
+    "in_use": {
+      "settings": {"enabled": true, "allowed_kinds": ["name", "preference", "interest", "goal"]},
+      "items": [
+        {"id": "m-001", "kind": "name", "text": "Prénom : Sam", "updated_at": 1766000000},
+        {"id": "m-002", "kind": "interest", "text": "Aime la randonnée et le cinéma", "updated_at": 1766003600},
+        {"id": "m_003", "kind": "habit", "text": "Court le matin avant le travail", "updated_at": 1766007200}
+      ]
+    }
+  }
+}

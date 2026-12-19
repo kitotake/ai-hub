@@ -1,0 +1,26 @@
+{
+  "description": "Nettoyage du texte saisi : séparateurs réduits à une espace, autres contrôles et caractères invisibles (liste explicite) supprimés sans laisser d'espace, ZWJ/ZWNJ conservés.",
+  "cases": [
+    {"input": "  Hello \t  world \n", "output": "Hello world"},
+    {"input": "Line1\nLine2", "output": "Line1 Line2"},
+    {"input": "A\u00a0B\u3000C", "output": "A B C"},
+    {"input": "A\u2028B\u2029C", "output": "A B C"},
+    {"input": "a\u200bb", "output": "ab"},
+    {"input": "A\u202eB", "output": "AB"},
+    {"input": "\ufeffBOM", "output": "BOM"},
+    {"input": "soft\u00adhyphen", "output": "softhyphen"},
+    {"input": "a \u200b b", "output": "a b"},
+    {"input": "tag\udb40\udc41s", "output": "tags"},
+    {"input": "x\u0085y", "output": "xy"},
+    {"input": "x\u001fy", "output": "xy"},
+    {"input": "\u0007bell", "output": "bell"},
+    {"input": "tab\there", "output": "tab here"},
+    {"input": "é à ü", "output": "é à ü"},
+    {"input": "😀 ok", "output": "😀 ok"},
+    {"input": "é", "output": "é"},
+    {"input": "👨\u200d👩", "output": "👨\u200d👩"},
+    {"input": "   ", "output": ""},
+    {"input": "\u200b\u200e", "output": ""},
+    {"input": "", "output": ""}
+  ]
+}
