@@ -7,6 +7,8 @@ import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const rust = readFileSync(join(root, "src-tauri/src/main.rs"), "utf8");
+const rustCompanion = readFileSync(join(root, "src-tauri/src/companion.rs"), "utf8");
+const commandSource = `${rust}\n${rustCompanion}`;
 const providers = readFileSync(join(root, "crates/ai-hub-logic/src/providers.rs"), "utf8");
 const api = readFileSync(join(root, "src/api.ts"), "utf8");
 const mock = readFileSync(join(root, "tests/ui/mock-tauri.ts"), "utf8");
@@ -18,14 +20,14 @@ const eq = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
 const sorted = (xs) => [...new Set(xs)].sort();
 
 // ---- commands defined in Rust
-const injected = /^(AppHandle|State|Window|Webview|WebviewWindow)\b/;
+const injected = /^(AppHandle|State|CompanionState|Window|Webview|WebviewWindow)\b/;
 const commands = new Map();
-for (const m of rust.matchAll(/#\[tauri::command\]\s*(?:async\s+)?fn\s+(\w+)\s*\(([\s\S]*?)\)\s*->/g)) {
+for (const m of commandSource.matchAll(/#\[tauri::command\]\s*(?:pub\s+)?(?:async\s+)?fn\s+(\w+)\s*\(([\s\S]*?)\)\s*->/g)) {
   const args = m[2]
     .split(",")
     .map((p) => p.trim())
     .filter(Boolean)
-    .map((p) => p.split(":").map((x) => x.trim()))
+    .map((p) => { const i = p.indexOf(":"); return [p.slice(0, i).trim(), p.slice(i + 1).trim()]; })
     .filter(([, type]) => !injected.test(type))
     .map(([name]) => camel(name));
   commands.set(m[1], sorted(args));

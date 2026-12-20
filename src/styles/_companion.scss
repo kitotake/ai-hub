@@ -1,0 +1,32 @@
+@use "tokens" as *;
+
+.companion { height:100%; min-height:0; display:flex; flex-direction:column; background:$bg; color:$text; user-select:text; }
+.companion-head { flex:none; display:flex; align-items:center; justify-content:space-between; padding:22px 28px; border-bottom:1px solid $line; background:$surface; }
+.companion-head>div { display:flex; align-items:center; gap:13px; }
+.companion-head h1,.companion-head p { margin:0; }
+.companion-head h1 { font-size:18px; }
+.companion-head p,.companion-note,.companion-footer { color:$muted; font-size:12px; }
+.companion-mark { display:grid; place-items:center; width:38px; height:38px; border-radius:13px; background:rgba($accent,.17); color:$accent; font-size:24px; }
+.companion-chat { flex:1; min-height:0; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:24px; gap:20px; }
+.companion-welcome { text-align:center; max-width:440px; }
+.companion-welcome h2 { margin:12px 0 6px; font-size:20px; }
+.companion-welcome p { margin:0; color:$muted; }
+.companion .avatar { width:62px; height:62px; margin:auto; display:grid; place-items:center; border-radius:50%; background:linear-gradient(145deg,#8c7aff,#dc91c7); color:white; font-size:25px; }
+.provider-needed { width:min(480px,100%); padding:16px; display:grid; gap:8px; border:1px solid $line-strong; border-radius:$radius; background:$surface; }
+.provider-needed span { color:$muted; }
+.provider-needed button { justify-self:start; margin-top:4px; }
+.composer { display:flex; width:min(560px,100%); gap:8px; }
+.companion-footer { flex:none; text-align:center; padding:10px; border-top:1px solid $line; }
+.companion-settings { flex:1; min-height:0; overflow:auto; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-content:start; gap:18px; padding:24px; }
+.companion-settings section { display:flex; flex-direction:column; gap:12px; padding:18px; background:$surface; border:1px solid $line; border-radius:$radius; }
+.companion-settings h2 { margin:0; font-size:16px; }
+.companion-settings label:not(.check) { display:grid; gap:5px; }
+.companion-settings .check { display:flex; align-items:center; gap:8px; }
+.companion-settings .check input { width:auto; }
+.companion-settings form { display:flex; gap:8px; }
+.memory-list { list-style:none; margin:0; padding:0; display:grid; gap:6px; }
+.memory-list li { display:flex; gap:6px; }
+.memory-list input { flex:1; }
+.delete-memory { color:$bad; }
+.clear-data { margin-top:auto; color:$bad; }
+@media(max-width:700px) { .companion-settings { grid-template-columns:1fr; padding:12px; }.companion-head { padding:14px; } }

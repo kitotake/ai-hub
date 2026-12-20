@@ -17,6 +17,7 @@ serde_json = "1"
 uuid = { version = "1", features = ["v4"] }
 tokio = { version = "1", features = ["time"] }
 ai-hub-logic = { path = "../crates/ai-hub-logic" }
+ai-companion-core = { path = "../crates/ai-companion-core" }
 
 [profile.release]
 strip = true

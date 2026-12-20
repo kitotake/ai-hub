@@ -12,8 +12,14 @@
 //   * No std guard is ever held across an `.await`.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod companion;
 mod compat;
 mod logic;
+
+use companion::{
+    add_companion_memory, clear_companion_memory, delete_companion_memory, get_companion_state,
+    save_companion_profile, set_companion_memory_enabled, update_companion_memory,
+};
 
 use ai_hub_logic::{
     due_ids, nav_scheme_ok, normalize_name, popup_policy, provider_or_default, read_state,
@@ -1238,6 +1244,7 @@ fn main() {
         .setup(move |app| {
             let dir = app.path().app_data_dir()?;
             fs::create_dir_all(&dir)?;
+            app.manage(companion::CompanionStore::new(dir.clone()));
             let _ = LOG_DIR.set(dir.clone());
             let writer = StateWriter::new();
             let (mut data, mut degraded) = match load_persisted(&dir, &writer) {
@@ -1357,7 +1364,14 @@ fn main() {
             delete_account,
             scan_orphans,
             purge_orphans,
-            get_diagnostics
+            get_diagnostics,
+            get_companion_state,
+            save_companion_profile,
+            set_companion_memory_enabled,
+            add_companion_memory,
+            update_companion_memory,
+            delete_companion_memory,
+            clear_companion_memory
         ])
         .run(context);
 
