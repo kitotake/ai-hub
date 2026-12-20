@@ -128,11 +128,30 @@ fn strip_block(line: &str) -> Option<String> {
 }
 
 /// `[texte](adresse)` et `![texte](adresse)` donnent `texte`. Une construction incomplète reste telle quelle.
+///
+/// Les positions du prochain `]` et du prochain `)` sont calculées une fois pour toutes : un texte fait de
+/// milliers de `[` sans `]` ne rend pas la recherche quadratique.
 fn replace_links(text: &str) -> String {
     let chars: Vec<char> = text.chars().collect();
+    let len = chars.len();
+    let mut next_bracket = vec![usize::MAX; len + 1];
+    let mut next_paren = vec![usize::MAX; len + 1];
+    for i in (0..len).rev() {
+        next_bracket[i] = if chars[i] == ']' {
+            i
+        } else {
+            next_bracket[i + 1]
+        };
+        next_paren[i] = if chars[i] == ')' {
+            i
+        } else {
+            next_paren[i + 1]
+        };
+    }
+
     let mut out = String::with_capacity(text.len());
     let mut i = 0;
-    while i < chars.len() {
+    while i < len {
         let open = if chars[i] == '[' {
             Some(i)
         } else if chars[i] == '!' && chars.get(i + 1) == Some(&'[') {
@@ -141,16 +160,10 @@ fn replace_links(text: &str) -> String {
             None
         };
         if let Some(open) = open {
-            let close = chars[open + 1..]
-                .iter()
-                .position(|c| *c == ']')
-                .map(|p| p + open + 1);
-            if let Some(close) = close.filter(|close| chars.get(close + 1) == Some(&'(')) {
-                let end = chars[close + 2..]
-                    .iter()
-                    .position(|c| *c == ')')
-                    .map(|p| p + close + 2);
-                if let Some(end) = end {
+            let close = next_bracket[open + 1];
+            if close != usize::MAX && chars.get(close + 1) == Some(&'(') {
+                let end = next_paren[close + 2];
+                if end != usize::MAX {
                     out.extend(&chars[open + 1..close]);
                     i = end + 1;
                     continue;
@@ -276,17 +289,19 @@ fn hard_split(text: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut current = String::new();
     for word in text.split(' ') {
-        let mut word: String = word.to_owned();
-        while char_count(&word) > MAX_CHUNK_CHARS {
+        let letters: Vec<char> = word.chars().collect();
+        let mut start = 0;
+        while letters.len() - start > MAX_CHUNK_CHARS {
             if !current.is_empty() {
                 out.push(std::mem::take(&mut current));
             }
-            out.push(word.chars().take(MAX_CHUNK_CHARS).collect());
-            word = word.chars().skip(MAX_CHUNK_CHARS).collect();
+            out.push(letters[start..start + MAX_CHUNK_CHARS].iter().collect());
+            start += MAX_CHUNK_CHARS;
         }
-        if word.is_empty() {
+        if start == letters.len() {
             continue;
         }
+        let word: String = letters[start..].iter().collect();
         if current.is_empty() {
             current = word;
         } else if char_count(&current) + 1 + char_count(&word) <= MAX_CHUNK_CHARS {
@@ -516,6 +531,36 @@ mod tests {
         let exact = speakable(&vec![paragraph; 3].join("\n"));
         assert!(!exact.truncated);
         assert_eq!(exact.chunks.len(), 3);
+    }
+
+    /// Le texte vient d'un fournisseur distant : une entrée pathologique ne doit pas figer l'application.
+    /// Avant correction, ces trois cas prenaient plusieurs secondes (recherche quadratique).
+    #[test]
+    fn pathological_input_is_processed_in_linear_time() {
+        use std::time::{Duration, Instant};
+        let cases = [
+            "[".repeat(100_000),
+            format!("{}]", "[".repeat(100_000)),
+            format!("{}](", "[".repeat(100_000)),
+            "a".repeat(400_000),
+            "é".repeat(400_000),
+            format!("{} {}", "a".repeat(250_000), "b".repeat(250_000)),
+            "(".repeat(300_000),
+        ];
+        let started = Instant::now();
+        for text in &cases {
+            let spoken = speakable(text);
+            assert!(spoken
+                .chunks
+                .iter()
+                .all(|chunk| char_count(chunk) <= MAX_CHUNK_CHARS));
+        }
+        // Quelques centaines de millisecondes en pratique ; la marge protège seulement des machines lentes.
+        assert!(
+            started.elapsed() < Duration::from_secs(5),
+            "trop lent : {:?}",
+            started.elapsed()
+        );
     }
 
     #[test]
