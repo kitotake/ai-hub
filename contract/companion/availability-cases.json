@@ -1,0 +1,146 @@
+{
+  "description": "Disponibilités nommées, puis instants et décisions attendus. call_gate : open ou needs_override:<raison>. reminder et encouragement : allowed, not_authorized ou la raison du blocage. Début de plage inclus, fin exclue.",
+  "availabilities": {
+    "default": {
+      "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+      "preferred_windows": [],
+      "unavailable": [],
+      "quiet_hours": null,
+      "notifications": {"reminders": false, "encouragements": false}
+    },
+    "weekday_evenings": {
+      "days": ["mon", "tue", "wed", "thu", "fri"],
+      "preferred_windows": [
+        {"start": "18:00", "end": "22:30"}
+      ],
+      "unavailable": [
+        {"from": "2026-12-24T00:00", "to": "2026-12-27T00:00"}
+      ],
+      "quiet_hours": {"start": "23:00", "end": "07:00"},
+      "notifications": {"reminders": true, "encouragements": false}
+    },
+    "two_windows": {
+      "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+      "preferred_windows": [
+        {"start": "07:30", "end": "09:00"},
+        {"start": "12:00", "end": "13:30"}
+      ],
+      "unavailable": [],
+      "quiet_hours": {"start": "22:00", "end": "07:00"},
+      "notifications": {"reminders": true, "encouragements": true}
+    },
+    "no_days": {
+      "days": [],
+      "preferred_windows": [],
+      "unavailable": [],
+      "quiet_hours": null,
+      "notifications": {"reminders": true, "encouragements": true}
+    },
+    "nap_quiet": {
+      "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+      "preferred_windows": [],
+      "unavailable": [],
+      "quiet_hours": {"start": "13:00", "end": "15:00"},
+      "notifications": {"reminders": true, "encouragements": true}
+    },
+    "leap_and_new_year": {
+      "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+      "preferred_windows": [],
+      "unavailable": [
+        {"from": "2028-02-28T12:00", "to": "2028-03-01T12:00"},
+        {"from": "2026-12-31T20:00", "to": "2027-01-01T02:00"}
+      ],
+      "quiet_hours": null,
+      "notifications": {"reminders": true, "encouragements": true}
+    }
+  },
+  "cases": [
+    {"availability": "default", "now": "2026-12-18T10:00", "call_gate": "open", "reminder": "not_authorized", "encouragement": "not_authorized"},
+    {"availability": "default", "now": "2026-12-20T03:00", "call_gate": "open", "reminder": "not_authorized", "encouragement": "not_authorized"},
+    {"availability": "weekday_evenings", "now": "2026-12-18T06:59", "call_gate": "needs_override:quiet_hours", "reminder": "quiet_hours", "encouragement": "not_authorized"},
+    {
+      "availability": "weekday_evenings",
+      "now": "2026-12-18T07:00",
+      "call_gate": "needs_override:outside_preferred_windows",
+      "reminder": "outside_preferred_windows",
+      "encouragement": "not_authorized"
+    },
+    {
+      "availability": "weekday_evenings",
+      "now": "2026-12-18T17:59",
+      "call_gate": "needs_override:outside_preferred_windows",
+      "reminder": "outside_preferred_windows",
+      "encouragement": "not_authorized"
+    },
+    {"availability": "weekday_evenings", "now": "2026-12-18T18:00", "call_gate": "open", "reminder": "allowed", "encouragement": "not_authorized"},
+    {"availability": "weekday_evenings", "now": "2026-12-18T19:00", "call_gate": "open", "reminder": "allowed", "encouragement": "not_authorized"},
+    {"availability": "weekday_evenings", "now": "2026-12-18T22:29", "call_gate": "open", "reminder": "allowed", "encouragement": "not_authorized"},
+    {
+      "availability": "weekday_evenings",
+      "now": "2026-12-18T22:30",
+      "call_gate": "needs_override:outside_preferred_windows",
+      "reminder": "outside_preferred_windows",
+      "encouragement": "not_authorized"
+    },
+    {"availability": "weekday_evenings", "now": "2026-12-18T23:00", "call_gate": "needs_override:quiet_hours", "reminder": "quiet_hours", "encouragement": "not_authorized"},
+    {"availability": "weekday_evenings", "now": "2026-12-19T03:00", "call_gate": "needs_override:quiet_hours", "reminder": "quiet_hours", "encouragement": "not_authorized"},
+    {"availability": "weekday_evenings", "now": "2026-12-19T07:00", "call_gate": "needs_override:day_not_available", "reminder": "day_not_available", "encouragement": "not_authorized"},
+    {"availability": "weekday_evenings", "now": "2026-12-19T19:00", "call_gate": "needs_override:day_not_available", "reminder": "day_not_available", "encouragement": "not_authorized"},
+    {"availability": "weekday_evenings", "now": "2026-12-21T19:00", "call_gate": "open", "reminder": "allowed", "encouragement": "not_authorized"},
+    {"availability": "weekday_evenings", "now": "2026-12-23T19:00", "call_gate": "open", "reminder": "allowed", "encouragement": "not_authorized"},
+    {"availability": "weekday_evenings", "now": "2026-12-24T19:00", "call_gate": "needs_override:unavailable_period", "reminder": "unavailable_period", "encouragement": "not_authorized"},
+    {"availability": "weekday_evenings", "now": "2026-12-26T23:59", "call_gate": "needs_override:unavailable_period", "reminder": "unavailable_period", "encouragement": "not_authorized"},
+    {"availability": "weekday_evenings", "now": "2026-12-27T00:00", "call_gate": "needs_override:quiet_hours", "reminder": "quiet_hours", "encouragement": "not_authorized"},
+    {"availability": "weekday_evenings", "now": "2026-12-28T19:00", "call_gate": "open", "reminder": "allowed", "encouragement": "not_authorized"},
+    {"availability": "two_windows", "now": "2026-12-18T06:59", "call_gate": "needs_override:quiet_hours", "reminder": "quiet_hours", "encouragement": "quiet_hours"},
+    {
+      "availability": "two_windows",
+      "now": "2026-12-18T07:00",
+      "call_gate": "needs_override:outside_preferred_windows",
+      "reminder": "outside_preferred_windows",
+      "encouragement": "outside_preferred_windows"
+    },
+    {"availability": "two_windows", "now": "2026-12-18T07:30", "call_gate": "open", "reminder": "allowed", "encouragement": "allowed"},
+    {"availability": "two_windows", "now": "2026-12-18T08:59", "call_gate": "open", "reminder": "allowed", "encouragement": "allowed"},
+    {
+      "availability": "two_windows",
+      "now": "2026-12-18T09:00",
+      "call_gate": "needs_override:outside_preferred_windows",
+      "reminder": "outside_preferred_windows",
+      "encouragement": "outside_preferred_windows"
+    },
+    {"availability": "two_windows", "now": "2026-12-18T12:00", "call_gate": "open", "reminder": "allowed", "encouragement": "allowed"},
+    {"availability": "two_windows", "now": "2026-12-18T13:29", "call_gate": "open", "reminder": "allowed", "encouragement": "allowed"},
+    {
+      "availability": "two_windows",
+      "now": "2026-12-18T13:30",
+      "call_gate": "needs_override:outside_preferred_windows",
+      "reminder": "outside_preferred_windows",
+      "encouragement": "outside_preferred_windows"
+    },
+    {
+      "availability": "two_windows",
+      "now": "2026-12-18T21:59",
+      "call_gate": "needs_override:outside_preferred_windows",
+      "reminder": "outside_preferred_windows",
+      "encouragement": "outside_preferred_windows"
+    },
+    {"availability": "two_windows", "now": "2026-12-18T22:00", "call_gate": "needs_override:quiet_hours", "reminder": "quiet_hours", "encouragement": "quiet_hours"},
+    {"availability": "no_days", "now": "2026-12-18T10:00", "call_gate": "needs_override:day_not_available", "reminder": "day_not_available", "encouragement": "day_not_available"},
+    {"availability": "no_days", "now": "2026-12-20T10:00", "call_gate": "needs_override:day_not_available", "reminder": "day_not_available", "encouragement": "day_not_available"},
+    {"availability": "nap_quiet", "now": "2026-12-18T12:59", "call_gate": "open", "reminder": "allowed", "encouragement": "allowed"},
+    {"availability": "nap_quiet", "now": "2026-12-18T13:00", "call_gate": "needs_override:quiet_hours", "reminder": "quiet_hours", "encouragement": "quiet_hours"},
+    {"availability": "nap_quiet", "now": "2026-12-18T14:59", "call_gate": "needs_override:quiet_hours", "reminder": "quiet_hours", "encouragement": "quiet_hours"},
+    {"availability": "nap_quiet", "now": "2026-12-18T15:00", "call_gate": "open", "reminder": "allowed", "encouragement": "allowed"},
+    {"availability": "leap_and_new_year", "now": "2028-02-27T23:59", "call_gate": "open", "reminder": "allowed", "encouragement": "allowed"},
+    {"availability": "leap_and_new_year", "now": "2028-02-28T11:59", "call_gate": "open", "reminder": "allowed", "encouragement": "allowed"},
+    {"availability": "leap_and_new_year", "now": "2028-02-28T12:00", "call_gate": "needs_override:unavailable_period", "reminder": "unavailable_period", "encouragement": "unavailable_period"},
+    {"availability": "leap_and_new_year", "now": "2028-02-29T00:00", "call_gate": "needs_override:unavailable_period", "reminder": "unavailable_period", "encouragement": "unavailable_period"},
+    {"availability": "leap_and_new_year", "now": "2028-03-01T11:59", "call_gate": "needs_override:unavailable_period", "reminder": "unavailable_period", "encouragement": "unavailable_period"},
+    {"availability": "leap_and_new_year", "now": "2028-03-01T12:00", "call_gate": "open", "reminder": "allowed", "encouragement": "allowed"},
+    {"availability": "leap_and_new_year", "now": "2026-12-31T19:59", "call_gate": "open", "reminder": "allowed", "encouragement": "allowed"},
+    {"availability": "leap_and_new_year", "now": "2026-12-31T20:00", "call_gate": "needs_override:unavailable_period", "reminder": "unavailable_period", "encouragement": "unavailable_period"},
+    {"availability": "leap_and_new_year", "now": "2027-01-01T01:59", "call_gate": "needs_override:unavailable_period", "reminder": "unavailable_period", "encouragement": "unavailable_period"},
+    {"availability": "leap_and_new_year", "now": "2027-01-01T02:00", "call_gate": "open", "reminder": "allowed", "encouragement": "allowed"}
+  ]
+}

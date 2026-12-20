@@ -48,6 +48,15 @@ updates:
       cargo-minor-and-patch:
         update-types: ["minor", "patch"]
 
+  - package-ecosystem: cargo
+    directory: "/crates/ai-companion-core"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+    groups:
+      cargo-minor-and-patch:
+        update-types: ["minor", "patch"]
+
   - package-ecosystem: github-actions
     directory: "/"
     schedule:

@@ -1,0 +1,258 @@
+{
+  "description": "Chaque entrée doit être refusée (désérialisation ou validation).",
+  "cases": [
+    {
+      "name": "window_start_equals_end",
+      "input": {
+        "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+        "preferred_windows": [
+          {"start": "18:00", "end": "18:00"}
+        ],
+        "unavailable": [],
+        "quiet_hours": null,
+        "notifications": {"reminders": false, "encouragements": false}
+      }
+    },
+    {
+      "name": "window_start_after_end",
+      "input": {
+        "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+        "preferred_windows": [
+          {"start": "22:00", "end": "07:00"}
+        ],
+        "unavailable": [],
+        "quiet_hours": null,
+        "notifications": {"reminders": false, "encouragements": false}
+      }
+    },
+    {
+      "name": "period_empty",
+      "input": {
+        "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+        "preferred_windows": [],
+        "unavailable": [
+          {"from": "2026-12-24T10:00", "to": "2026-12-24T10:00"}
+        ],
+        "quiet_hours": null,
+        "notifications": {"reminders": false, "encouragements": false}
+      }
+    },
+    {
+      "name": "period_reversed",
+      "input": {
+        "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+        "preferred_windows": [],
+        "unavailable": [
+          {"from": "2026-12-25T00:00", "to": "2026-12-24T00:00"}
+        ],
+        "quiet_hours": null,
+        "notifications": {"reminders": false, "encouragements": false}
+      }
+    },
+    {
+      "name": "quiet_hours_empty",
+      "input": {
+        "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+        "preferred_windows": [],
+        "unavailable": [],
+        "quiet_hours": {"start": "22:00", "end": "22:00"},
+        "notifications": {"reminders": false, "encouragements": false}
+      }
+    },
+    {
+      "name": "too_many_windows",
+      "input": {
+        "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+        "preferred_windows": [
+          {"start": "08:00", "end": "09:00"},
+          {"start": "08:00", "end": "09:00"},
+          {"start": "08:00", "end": "09:00"},
+          {"start": "08:00", "end": "09:00"},
+          {"start": "08:00", "end": "09:00"},
+          {"start": "08:00", "end": "09:00"},
+          {"start": "08:00", "end": "09:00"},
+          {"start": "08:00", "end": "09:00"},
+          {"start": "08:00", "end": "09:00"}
+        ],
+        "unavailable": [],
+        "quiet_hours": null,
+        "notifications": {"reminders": false, "encouragements": false}
+      }
+    },
+    {
+      "name": "too_many_periods",
+      "input": {
+        "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+        "preferred_windows": [],
+        "unavailable": [
+          {"from": "2026-12-24T00:00", "to": "2026-12-25T00:00"},
+          {"from": "2026-12-24T00:00", "to": "2026-12-25T00:00"},
+          {"from": "2026-12-24T00:00", "to": "2026-12-25T00:00"},
+          {"from": "2026-12-24T00:00", "to": "2026-12-25T00:00"},
+          {"from": "2026-12-24T00:00", "to": "2026-12-25T00:00"},
+          {"from": "2026-12-24T00:00", "to": "2026-12-25T00:00"},
+          {"from": "2026-12-24T00:00", "to": "2026-12-25T00:00"},
+          {"from": "2026-12-24T00:00", "to": "2026-12-25T00:00"},
+          {"from": "2026-12-24T00:00", "to": "2026-12-25T00:00"},
+          {"from": "2026-12-24T00:00", "to": "2026-12-25T00:00"},
+          {"from": "2026-12-24T00:00", "to": "2026-12-25T00:00"},
+          {"from": "2026-12-24T00:00", "to": "2026-12-25T00:00"},
+          {"from": "2026-12-24T00:00", "to": "2026-12-25T00:00"},
+          {"from": "2026-12-24T00:00", "to": "2026-12-25T00:00"},
+          {"from": "2026-12-24T00:00", "to": "2026-12-25T00:00"},
+          {"from": "2026-12-24T00:00", "to": "2026-12-25T00:00"},
+          {"from": "2026-12-24T00:00", "to": "2026-12-25T00:00"},
+          {"from": "2026-12-24T00:00", "to": "2026-12-25T00:00"},
+          {"from": "2026-12-24T00:00", "to": "2026-12-25T00:00"},
+          {"from": "2026-12-24T00:00", "to": "2026-12-25T00:00"},
+          {"from": "2026-12-24T00:00", "to": "2026-12-25T00:00"},
+          {"from": "2026-12-24T00:00", "to": "2026-12-25T00:00"},
+          {"from": "2026-12-24T00:00", "to": "2026-12-25T00:00"},
+          {"from": "2026-12-24T00:00", "to": "2026-12-25T00:00"},
+          {"from": "2026-12-24T00:00", "to": "2026-12-25T00:00"},
+          {"from": "2026-12-24T00:00", "to": "2026-12-25T00:00"},
+          {"from": "2026-12-24T00:00", "to": "2026-12-25T00:00"},
+          {"from": "2026-12-24T00:00", "to": "2026-12-25T00:00"},
+          {"from": "2026-12-24T00:00", "to": "2026-12-25T00:00"},
+          {"from": "2026-12-24T00:00", "to": "2026-12-25T00:00"},
+          {"from": "2026-12-24T00:00", "to": "2026-12-25T00:00"},
+          {"from": "2026-12-24T00:00", "to": "2026-12-25T00:00"},
+          {"from": "2026-12-24T00:00", "to": "2026-12-25T00:00"},
+          {"from": "2026-12-24T00:00", "to": "2026-12-25T00:00"},
+          {"from": "2026-12-24T00:00", "to": "2026-12-25T00:00"},
+          {"from": "2026-12-24T00:00", "to": "2026-12-25T00:00"},
+          {"from": "2026-12-24T00:00", "to": "2026-12-25T00:00"},
+          {"from": "2026-12-24T00:00", "to": "2026-12-25T00:00"},
+          {"from": "2026-12-24T00:00", "to": "2026-12-25T00:00"},
+          {"from": "2026-12-24T00:00", "to": "2026-12-25T00:00"},
+          {"from": "2026-12-24T00:00", "to": "2026-12-25T00:00"},
+          {"from": "2026-12-24T00:00", "to": "2026-12-25T00:00"},
+          {"from": "2026-12-24T00:00", "to": "2026-12-25T00:00"},
+          {"from": "2026-12-24T00:00", "to": "2026-12-25T00:00"},
+          {"from": "2026-12-24T00:00", "to": "2026-12-25T00:00"},
+          {"from": "2026-12-24T00:00", "to": "2026-12-25T00:00"},
+          {"from": "2026-12-24T00:00", "to": "2026-12-25T00:00"},
+          {"from": "2026-12-24T00:00", "to": "2026-12-25T00:00"},
+          {"from": "2026-12-24T00:00", "to": "2026-12-25T00:00"},
+          {"from": "2026-12-24T00:00", "to": "2026-12-25T00:00"},
+          {"from": "2026-12-24T00:00", "to": "2026-12-25T00:00"}
+        ],
+        "quiet_hours": null,
+        "notifications": {"reminders": false, "encouragements": false}
+      }
+    },
+    {
+      "name": "time_24h",
+      "input": {
+        "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+        "preferred_windows": [
+          {"start": "18:00", "end": "24:00"}
+        ],
+        "unavailable": [],
+        "quiet_hours": null,
+        "notifications": {"reminders": false, "encouragements": false}
+      }
+    },
+    {
+      "name": "time_without_leading_zero",
+      "input": {
+        "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+        "preferred_windows": [
+          {"start": "7:05", "end": "09:00"}
+        ],
+        "unavailable": [],
+        "quiet_hours": null,
+        "notifications": {"reminders": false, "encouragements": false}
+      }
+    },
+    {
+      "name": "date_does_not_exist",
+      "input": {
+        "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+        "preferred_windows": [],
+        "unavailable": [
+          {"from": "2026-02-30T10:00", "to": "2026-03-01T10:00"}
+        ],
+        "quiet_hours": null,
+        "notifications": {"reminders": false, "encouragements": false}
+      }
+    },
+    {
+      "name": "moment_with_seconds",
+      "input": {
+        "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+        "preferred_windows": [],
+        "unavailable": [
+          {"from": "2026-12-24T10:00:00", "to": "2026-12-25T10:00"}
+        ],
+        "quiet_hours": null,
+        "notifications": {"reminders": false, "encouragements": false}
+      }
+    },
+    {
+      "name": "unknown_weekday",
+      "input": {
+        "days": ["monday"],
+        "preferred_windows": [],
+        "unavailable": [],
+        "quiet_hours": null,
+        "notifications": {"reminders": false, "encouragements": false}
+      }
+    },
+    {
+      "name": "days_is_not_a_list",
+      "input": {
+        "days": "mon",
+        "preferred_windows": [],
+        "unavailable": [],
+        "quiet_hours": null,
+        "notifications": {"reminders": false, "encouragements": false}
+      }
+    },
+    {
+      "name": "days_is_null",
+      "input": {
+        "days": null,
+        "preferred_windows": [],
+        "unavailable": [],
+        "quiet_hours": null,
+        "notifications": {"reminders": false, "encouragements": false}
+      }
+    },
+    {
+      "name": "unknown_field",
+      "input": {
+        "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+        "preferred_windows": [],
+        "unavailable": [],
+        "quiet_hours": null,
+        "notifications": {"reminders": false, "encouragements": false},
+        "timezone": "Europe/Paris"
+      }
+    },
+    {
+      "name": "nested_unknown_field",
+      "input": {
+        "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+        "preferred_windows": [],
+        "unavailable": [],
+        "quiet_hours": null,
+        "notifications": {"reminders": true, "encouragements": false, "calls": true}
+      }
+    },
+    {
+      "name": "notifications_not_boolean",
+      "input": {
+        "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+        "preferred_windows": [],
+        "unavailable": [],
+        "quiet_hours": null,
+        "notifications": {"reminders": "yes", "encouragements": false}
+      }
+    },
+    {
+      "name": "missing_field",
+      "input": {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "preferred_windows": [], "unavailable": [], "quiet_hours": null}
+    }
+  ]
+}

@@ -1,0 +1,1103 @@
+{
+  "description": "Normalisation et validation d'un profil selon l'âge connu. expect.ok : profil normalisé ; expect.error : code de ProfileError, ou decode si la lecture échoue (vocabulaire, champ inconnu ou absent, type).",
+  "allowed_relationships": {"adult": ["friend", "confidant", "affectionate", "romantic", "neutral"], "minor": ["friend", "confidant", "neutral"], "unknown": ["friend", "confidant", "neutral"]},
+  "affection_cap": {"adult": "high", "minor": "medium", "unknown": "medium"},
+  "cases": [
+    {
+      "name": "friend_adult",
+      "age": "adult",
+      "input": {
+        "name": "Léa",
+        "backstory": null,
+        "relationship": "friend",
+        "traits": ["cheerful", "curious"],
+        "affection": "medium",
+        "style": "casual",
+        "nicknames": ["Mon chat"],
+        "interests": ["cinéma", "randonnée"],
+        "conversation": {"reply_length": "medium", "use_emoji": true}
+      },
+      "expect": {
+        "ok": {
+          "name": "Léa",
+          "backstory": null,
+          "relationship": "friend",
+          "traits": ["cheerful", "curious"],
+          "affection": "medium",
+          "style": "casual",
+          "nicknames": ["Mon chat"],
+          "interests": ["cinéma", "randonnée"],
+          "conversation": {"reply_length": "medium", "use_emoji": true}
+        }
+      }
+    },
+    {
+      "name": "confidant_adult",
+      "age": "adult",
+      "input": {
+        "name": "Léa",
+        "backstory": null,
+        "relationship": "confidant",
+        "traits": ["cheerful", "curious"],
+        "affection": "low",
+        "style": "casual",
+        "nicknames": ["Mon chat"],
+        "interests": ["cinéma", "randonnée"],
+        "conversation": {"reply_length": "medium", "use_emoji": true}
+      },
+      "expect": {
+        "ok": {
+          "name": "Léa",
+          "backstory": null,
+          "relationship": "confidant",
+          "traits": ["cheerful", "curious"],
+          "affection": "low",
+          "style": "casual",
+          "nicknames": ["Mon chat"],
+          "interests": ["cinéma", "randonnée"],
+          "conversation": {"reply_length": "medium", "use_emoji": true}
+        }
+      }
+    },
+    {
+      "name": "neutral_adult",
+      "age": "adult",
+      "input": {
+        "name": "Léa",
+        "backstory": null,
+        "relationship": "neutral",
+        "traits": [],
+        "affection": "low",
+        "style": "casual",
+        "nicknames": ["Mon chat"],
+        "interests": ["cinéma", "randonnée"],
+        "conversation": {"reply_length": "medium", "use_emoji": true}
+      },
+      "expect": {
+        "ok": {
+          "name": "Léa",
+          "backstory": null,
+          "relationship": "neutral",
+          "traits": [],
+          "affection": "low",
+          "style": "casual",
+          "nicknames": ["Mon chat"],
+          "interests": ["cinéma", "randonnée"],
+          "conversation": {"reply_length": "medium", "use_emoji": true}
+        }
+      }
+    },
+    {
+      "name": "friend_minor",
+      "age": "minor",
+      "input": {
+        "name": "Léa",
+        "backstory": null,
+        "relationship": "friend",
+        "traits": ["cheerful", "curious"],
+        "affection": "medium",
+        "style": "casual",
+        "nicknames": ["Mon chat"],
+        "interests": ["cinéma", "randonnée"],
+        "conversation": {"reply_length": "medium", "use_emoji": true}
+      },
+      "expect": {
+        "ok": {
+          "name": "Léa",
+          "backstory": null,
+          "relationship": "friend",
+          "traits": ["cheerful", "curious"],
+          "affection": "medium",
+          "style": "casual",
+          "nicknames": ["Mon chat"],
+          "interests": ["cinéma", "randonnée"],
+          "conversation": {"reply_length": "medium", "use_emoji": true}
+        }
+      }
+    },
+    {
+      "name": "confidant_minor",
+      "age": "minor",
+      "input": {
+        "name": "Léa",
+        "backstory": null,
+        "relationship": "confidant",
+        "traits": ["cheerful", "curious"],
+        "affection": "low",
+        "style": "casual",
+        "nicknames": ["Mon chat"],
+        "interests": ["cinéma", "randonnée"],
+        "conversation": {"reply_length": "medium", "use_emoji": true}
+      },
+      "expect": {
+        "ok": {
+          "name": "Léa",
+          "backstory": null,
+          "relationship": "confidant",
+          "traits": ["cheerful", "curious"],
+          "affection": "low",
+          "style": "casual",
+          "nicknames": ["Mon chat"],
+          "interests": ["cinéma", "randonnée"],
+          "conversation": {"reply_length": "medium", "use_emoji": true}
+        }
+      }
+    },
+    {
+      "name": "neutral_minor",
+      "age": "minor",
+      "input": {
+        "name": "Léa",
+        "backstory": null,
+        "relationship": "neutral",
+        "traits": [],
+        "affection": "low",
+        "style": "casual",
+        "nicknames": ["Mon chat"],
+        "interests": ["cinéma", "randonnée"],
+        "conversation": {"reply_length": "medium", "use_emoji": true}
+      },
+      "expect": {
+        "ok": {
+          "name": "Léa",
+          "backstory": null,
+          "relationship": "neutral",
+          "traits": [],
+          "affection": "low",
+          "style": "casual",
+          "nicknames": ["Mon chat"],
+          "interests": ["cinéma", "randonnée"],
+          "conversation": {"reply_length": "medium", "use_emoji": true}
+        }
+      }
+    },
+    {
+      "name": "friend_unknown",
+      "age": "unknown",
+      "input": {
+        "name": "Léa",
+        "backstory": null,
+        "relationship": "friend",
+        "traits": ["cheerful", "curious"],
+        "affection": "medium",
+        "style": "casual",
+        "nicknames": ["Mon chat"],
+        "interests": ["cinéma", "randonnée"],
+        "conversation": {"reply_length": "medium", "use_emoji": true}
+      },
+      "expect": {
+        "ok": {
+          "name": "Léa",
+          "backstory": null,
+          "relationship": "friend",
+          "traits": ["cheerful", "curious"],
+          "affection": "medium",
+          "style": "casual",
+          "nicknames": ["Mon chat"],
+          "interests": ["cinéma", "randonnée"],
+          "conversation": {"reply_length": "medium", "use_emoji": true}
+        }
+      }
+    },
+    {
+      "name": "confidant_unknown",
+      "age": "unknown",
+      "input": {
+        "name": "Léa",
+        "backstory": null,
+        "relationship": "confidant",
+        "traits": ["cheerful", "curious"],
+        "affection": "low",
+        "style": "casual",
+        "nicknames": ["Mon chat"],
+        "interests": ["cinéma", "randonnée"],
+        "conversation": {"reply_length": "medium", "use_emoji": true}
+      },
+      "expect": {
+        "ok": {
+          "name": "Léa",
+          "backstory": null,
+          "relationship": "confidant",
+          "traits": ["cheerful", "curious"],
+          "affection": "low",
+          "style": "casual",
+          "nicknames": ["Mon chat"],
+          "interests": ["cinéma", "randonnée"],
+          "conversation": {"reply_length": "medium", "use_emoji": true}
+        }
+      }
+    },
+    {
+      "name": "neutral_unknown",
+      "age": "unknown",
+      "input": {
+        "name": "Léa",
+        "backstory": null,
+        "relationship": "neutral",
+        "traits": [],
+        "affection": "low",
+        "style": "casual",
+        "nicknames": ["Mon chat"],
+        "interests": ["cinéma", "randonnée"],
+        "conversation": {"reply_length": "medium", "use_emoji": true}
+      },
+      "expect": {
+        "ok": {
+          "name": "Léa",
+          "backstory": null,
+          "relationship": "neutral",
+          "traits": [],
+          "affection": "low",
+          "style": "casual",
+          "nicknames": ["Mon chat"],
+          "interests": ["cinéma", "randonnée"],
+          "conversation": {"reply_length": "medium", "use_emoji": true}
+        }
+      }
+    },
+    {
+      "name": "affectionate_adult",
+      "age": "adult",
+      "input": {
+        "name": "Léa",
+        "backstory": null,
+        "relationship": "affectionate",
+        "traits": ["cheerful", "curious"],
+        "affection": "high",
+        "style": "casual",
+        "nicknames": ["Mon chat"],
+        "interests": ["cinéma", "randonnée"],
+        "conversation": {"reply_length": "medium", "use_emoji": true}
+      },
+      "expect": {
+        "ok": {
+          "name": "Léa",
+          "backstory": null,
+          "relationship": "affectionate",
+          "traits": ["cheerful", "curious"],
+          "affection": "high",
+          "style": "casual",
+          "nicknames": ["Mon chat"],
+          "interests": ["cinéma", "randonnée"],
+          "conversation": {"reply_length": "medium", "use_emoji": true}
+        }
+      }
+    },
+    {
+      "name": "affectionate_minor",
+      "age": "minor",
+      "input": {
+        "name": "Léa",
+        "backstory": null,
+        "relationship": "affectionate",
+        "traits": ["cheerful", "curious"],
+        "affection": "medium",
+        "style": "casual",
+        "nicknames": ["Mon chat"],
+        "interests": ["cinéma", "randonnée"],
+        "conversation": {"reply_length": "medium", "use_emoji": true}
+      },
+      "expect": {"error": "requires_adult"}
+    },
+    {
+      "name": "affectionate_unknown",
+      "age": "unknown",
+      "input": {
+        "name": "Léa",
+        "backstory": null,
+        "relationship": "affectionate",
+        "traits": ["cheerful", "curious"],
+        "affection": "medium",
+        "style": "casual",
+        "nicknames": ["Mon chat"],
+        "interests": ["cinéma", "randonnée"],
+        "conversation": {"reply_length": "medium", "use_emoji": true}
+      },
+      "expect": {"error": "requires_adult"}
+    },
+    {
+      "name": "romantic_adult",
+      "age": "adult",
+      "input": {
+        "name": "Léa",
+        "backstory": null,
+        "relationship": "romantic",
+        "traits": ["cheerful", "curious"],
+        "affection": "high",
+        "style": "casual",
+        "nicknames": ["Mon chat"],
+        "interests": ["cinéma", "randonnée"],
+        "conversation": {"reply_length": "medium", "use_emoji": true}
+      },
+      "expect": {
+        "ok": {
+          "name": "Léa",
+          "backstory": null,
+          "relationship": "romantic",
+          "traits": ["cheerful", "curious"],
+          "affection": "high",
+          "style": "casual",
+          "nicknames": ["Mon chat"],
+          "interests": ["cinéma", "randonnée"],
+          "conversation": {"reply_length": "medium", "use_emoji": true}
+        }
+      }
+    },
+    {
+      "name": "romantic_minor",
+      "age": "minor",
+      "input": {
+        "name": "Léa",
+        "backstory": null,
+        "relationship": "romantic",
+        "traits": ["cheerful", "curious"],
+        "affection": "medium",
+        "style": "casual",
+        "nicknames": ["Mon chat"],
+        "interests": ["cinéma", "randonnée"],
+        "conversation": {"reply_length": "medium", "use_emoji": true}
+      },
+      "expect": {"error": "requires_adult"}
+    },
+    {
+      "name": "romantic_unknown",
+      "age": "unknown",
+      "input": {
+        "name": "Léa",
+        "backstory": null,
+        "relationship": "romantic",
+        "traits": ["cheerful", "curious"],
+        "affection": "medium",
+        "style": "casual",
+        "nicknames": ["Mon chat"],
+        "interests": ["cinéma", "randonnée"],
+        "conversation": {"reply_length": "medium", "use_emoji": true}
+      },
+      "expect": {"error": "requires_adult"}
+    },
+    {
+      "name": "high_affection_friend_adult",
+      "age": "adult",
+      "input": {
+        "name": "Léa",
+        "backstory": null,
+        "relationship": "friend",
+        "traits": ["cheerful", "curious"],
+        "affection": "high",
+        "style": "casual",
+        "nicknames": ["Mon chat"],
+        "interests": ["cinéma", "randonnée"],
+        "conversation": {"reply_length": "medium", "use_emoji": true}
+      },
+      "expect": {
+        "ok": {
+          "name": "Léa",
+          "backstory": null,
+          "relationship": "friend",
+          "traits": ["cheerful", "curious"],
+          "affection": "high",
+          "style": "casual",
+          "nicknames": ["Mon chat"],
+          "interests": ["cinéma", "randonnée"],
+          "conversation": {"reply_length": "medium", "use_emoji": true}
+        }
+      }
+    },
+    {
+      "name": "high_affection_friend_minor",
+      "age": "minor",
+      "input": {
+        "name": "Léa",
+        "backstory": null,
+        "relationship": "friend",
+        "traits": ["cheerful", "curious"],
+        "affection": "high",
+        "style": "casual",
+        "nicknames": ["Mon chat"],
+        "interests": ["cinéma", "randonnée"],
+        "conversation": {"reply_length": "medium", "use_emoji": true}
+      },
+      "expect": {"error": "affection_too_high"}
+    },
+    {
+      "name": "high_affection_friend_unknown",
+      "age": "unknown",
+      "input": {
+        "name": "Léa",
+        "backstory": null,
+        "relationship": "friend",
+        "traits": ["cheerful", "curious"],
+        "affection": "high",
+        "style": "casual",
+        "nicknames": ["Mon chat"],
+        "interests": ["cinéma", "randonnée"],
+        "conversation": {"reply_length": "medium", "use_emoji": true}
+      },
+      "expect": {"error": "affection_too_high"}
+    },
+    {
+      "name": "name_checked_before_age_gate",
+      "age": "minor",
+      "input": {
+        "name": "  ",
+        "backstory": null,
+        "relationship": "romantic",
+        "traits": ["cheerful", "curious"],
+        "affection": "medium",
+        "style": "casual",
+        "nicknames": ["Mon chat"],
+        "interests": ["cinéma", "randonnée"],
+        "conversation": {"reply_length": "medium", "use_emoji": true}
+      },
+      "expect": {"error": "invalid_name"}
+    },
+    {
+      "name": "age_gate_checked_before_affection_cap",
+      "age": "minor",
+      "input": {
+        "name": "Léa",
+        "backstory": null,
+        "relationship": "romantic",
+        "traits": ["cheerful", "curious"],
+        "affection": "high",
+        "style": "casual",
+        "nicknames": ["Mon chat"],
+        "interests": ["cinéma", "randonnée"],
+        "conversation": {"reply_length": "medium", "use_emoji": true}
+      },
+      "expect": {"error": "requires_adult"}
+    },
+    {
+      "name": "name_40_letters",
+      "age": "adult",
+      "input": {
+        "name": "éééééééééééééééééééééééééééééééééééééééé",
+        "backstory": null,
+        "relationship": "friend",
+        "traits": ["cheerful", "curious"],
+        "affection": "medium",
+        "style": "casual",
+        "nicknames": ["Mon chat"],
+        "interests": ["cinéma", "randonnée"],
+        "conversation": {"reply_length": "medium", "use_emoji": true}
+      },
+      "expect": {
+        "ok": {
+          "name": "éééééééééééééééééééééééééééééééééééééééé",
+          "backstory": null,
+          "relationship": "friend",
+          "traits": ["cheerful", "curious"],
+          "affection": "medium",
+          "style": "casual",
+          "nicknames": ["Mon chat"],
+          "interests": ["cinéma", "randonnée"],
+          "conversation": {"reply_length": "medium", "use_emoji": true}
+        }
+      }
+    },
+    {
+      "name": "name_41_letters",
+      "age": "adult",
+      "input": {
+        "name": "ééééééééééééééééééééééééééééééééééééééééé",
+        "backstory": null,
+        "relationship": "friend",
+        "traits": ["cheerful", "curious"],
+        "affection": "medium",
+        "style": "casual",
+        "nicknames": ["Mon chat"],
+        "interests": ["cinéma", "randonnée"],
+        "conversation": {"reply_length": "medium", "use_emoji": true}
+      },
+      "expect": {"error": "invalid_name"}
+    },
+    {
+      "name": "name_40_emoji_is_40_code_points",
+      "age": "adult",
+      "input": {
+        "name": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+        "backstory": null,
+        "relationship": "friend",
+        "traits": ["cheerful", "curious"],
+        "affection": "medium",
+        "style": "casual",
+        "nicknames": ["Mon chat"],
+        "interests": ["cinéma", "randonnée"],
+        "conversation": {"reply_length": "medium", "use_emoji": true}
+      },
+      "expect": {
+        "ok": {
+          "name": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+          "backstory": null,
+          "relationship": "friend",
+          "traits": ["cheerful", "curious"],
+          "affection": "medium",
+          "style": "casual",
+          "nicknames": ["Mon chat"],
+          "interests": ["cinéma", "randonnée"],
+          "conversation": {"reply_length": "medium", "use_emoji": true}
+        }
+      }
+    },
+    {
+      "name": "name_41_emoji",
+      "age": "adult",
+      "input": {
+        "name": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+        "backstory": null,
+        "relationship": "friend",
+        "traits": ["cheerful", "curious"],
+        "affection": "medium",
+        "style": "casual",
+        "nicknames": ["Mon chat"],
+        "interests": ["cinéma", "randonnée"],
+        "conversation": {"reply_length": "medium", "use_emoji": true}
+      },
+      "expect": {"error": "invalid_name"}
+    },
+    {
+      "name": "name_empty",
+      "age": "adult",
+      "input": {
+        "name": "",
+        "backstory": null,
+        "relationship": "friend",
+        "traits": ["cheerful", "curious"],
+        "affection": "medium",
+        "style": "casual",
+        "nicknames": ["Mon chat"],
+        "interests": ["cinéma", "randonnée"],
+        "conversation": {"reply_length": "medium", "use_emoji": true}
+      },
+      "expect": {"error": "invalid_name"}
+    },
+    {
+      "name": "name_only_invisible",
+      "age": "adult",
+      "input": {
+        "name": "\u200b\u202e \u200e",
+        "backstory": null,
+        "relationship": "friend",
+        "traits": ["cheerful", "curious"],
+        "affection": "medium",
+        "style": "casual",
+        "nicknames": ["Mon chat"],
+        "interests": ["cinéma", "randonnée"],
+        "conversation": {"reply_length": "medium", "use_emoji": true}
+      },
+      "expect": {"error": "invalid_name"}
+    },
+    {
+      "name": "backstory_300",
+      "age": "adult",
+      "input": {
+        "name": "Léa",
+        "backstory": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "relationship": "friend",
+        "traits": ["cheerful", "curious"],
+        "affection": "medium",
+        "style": "casual",
+        "nicknames": ["Mon chat"],
+        "interests": ["cinéma", "randonnée"],
+        "conversation": {"reply_length": "medium", "use_emoji": true}
+      },
+      "expect": {
+        "ok": {
+          "name": "Léa",
+          "backstory": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "relationship": "friend",
+          "traits": ["cheerful", "curious"],
+          "affection": "medium",
+          "style": "casual",
+          "nicknames": ["Mon chat"],
+          "interests": ["cinéma", "randonnée"],
+          "conversation": {"reply_length": "medium", "use_emoji": true}
+        }
+      }
+    },
+    {
+      "name": "backstory_301",
+      "age": "adult",
+      "input": {
+        "name": "Léa",
+        "backstory": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "relationship": "friend",
+        "traits": ["cheerful", "curious"],
+        "affection": "medium",
+        "style": "casual",
+        "nicknames": ["Mon chat"],
+        "interests": ["cinéma", "randonnée"],
+        "conversation": {"reply_length": "medium", "use_emoji": true}
+      },
+      "expect": {"error": "backstory_too_long"}
+    },
+    {
+      "name": "backstory_blank_becomes_null",
+      "age": "adult",
+      "input": {
+        "name": "Léa",
+        "backstory": " \u200b\n ",
+        "relationship": "friend",
+        "traits": ["cheerful", "curious"],
+        "affection": "medium",
+        "style": "casual",
+        "nicknames": ["Mon chat"],
+        "interests": ["cinéma", "randonnée"],
+        "conversation": {"reply_length": "medium", "use_emoji": true}
+      },
+      "expect": {
+        "ok": {
+          "name": "Léa",
+          "backstory": null,
+          "relationship": "friend",
+          "traits": ["cheerful", "curious"],
+          "affection": "medium",
+          "style": "casual",
+          "nicknames": ["Mon chat"],
+          "interests": ["cinéma", "randonnée"],
+          "conversation": {"reply_length": "medium", "use_emoji": true}
+        }
+      }
+    },
+    {
+      "name": "traits_4",
+      "age": "adult",
+      "input": {
+        "name": "Léa",
+        "backstory": null,
+        "relationship": "friend",
+        "traits": ["cheerful", "calm", "playful", "witty"],
+        "affection": "medium",
+        "style": "casual",
+        "nicknames": ["Mon chat"],
+        "interests": ["cinéma", "randonnée"],
+        "conversation": {"reply_length": "medium", "use_emoji": true}
+      },
+      "expect": {
+        "ok": {
+          "name": "Léa",
+          "backstory": null,
+          "relationship": "friend",
+          "traits": ["cheerful", "calm", "playful", "witty"],
+          "affection": "medium",
+          "style": "casual",
+          "nicknames": ["Mon chat"],
+          "interests": ["cinéma", "randonnée"],
+          "conversation": {"reply_length": "medium", "use_emoji": true}
+        }
+      }
+    },
+    {
+      "name": "traits_5",
+      "age": "adult",
+      "input": {
+        "name": "Léa",
+        "backstory": null,
+        "relationship": "friend",
+        "traits": ["cheerful", "calm", "playful", "witty", "gentle"],
+        "affection": "medium",
+        "style": "casual",
+        "nicknames": ["Mon chat"],
+        "interests": ["cinéma", "randonnée"],
+        "conversation": {"reply_length": "medium", "use_emoji": true}
+      },
+      "expect": {"error": "too_many_traits"}
+    },
+    {
+      "name": "traits_duplicate",
+      "age": "adult",
+      "input": {
+        "name": "Léa",
+        "backstory": null,
+        "relationship": "friend",
+        "traits": ["calm", "calm"],
+        "affection": "medium",
+        "style": "casual",
+        "nicknames": ["Mon chat"],
+        "interests": ["cinéma", "randonnée"],
+        "conversation": {"reply_length": "medium", "use_emoji": true}
+      },
+      "expect": {"error": "duplicate_trait"}
+    },
+    {
+      "name": "nicknames_5",
+      "age": "adult",
+      "input": {
+        "name": "Léa",
+        "backstory": null,
+        "relationship": "friend",
+        "traits": ["cheerful", "curious"],
+        "affection": "medium",
+        "style": "casual",
+        "nicknames": ["a", "b", "c", "d", "e"],
+        "interests": ["cinéma", "randonnée"],
+        "conversation": {"reply_length": "medium", "use_emoji": true}
+      },
+      "expect": {
+        "ok": {
+          "name": "Léa",
+          "backstory": null,
+          "relationship": "friend",
+          "traits": ["cheerful", "curious"],
+          "affection": "medium",
+          "style": "casual",
+          "nicknames": ["a", "b", "c", "d", "e"],
+          "interests": ["cinéma", "randonnée"],
+          "conversation": {"reply_length": "medium", "use_emoji": true}
+        }
+      }
+    },
+    {
+      "name": "nicknames_6",
+      "age": "adult",
+      "input": {
+        "name": "Léa",
+        "backstory": null,
+        "relationship": "friend",
+        "traits": ["cheerful", "curious"],
+        "affection": "medium",
+        "style": "casual",
+        "nicknames": ["a", "b", "c", "d", "e", "f"],
+        "interests": ["cinéma", "randonnée"],
+        "conversation": {"reply_length": "medium", "use_emoji": true}
+      },
+      "expect": {"error": "too_many_nicknames"}
+    },
+    {
+      "name": "nickname_30",
+      "age": "adult",
+      "input": {
+        "name": "Léa",
+        "backstory": null,
+        "relationship": "friend",
+        "traits": ["cheerful", "curious"],
+        "affection": "medium",
+        "style": "casual",
+        "nicknames": ["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"],
+        "interests": ["cinéma", "randonnée"],
+        "conversation": {"reply_length": "medium", "use_emoji": true}
+      },
+      "expect": {
+        "ok": {
+          "name": "Léa",
+          "backstory": null,
+          "relationship": "friend",
+          "traits": ["cheerful", "curious"],
+          "affection": "medium",
+          "style": "casual",
+          "nicknames": ["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"],
+          "interests": ["cinéma", "randonnée"],
+          "conversation": {"reply_length": "medium", "use_emoji": true}
+        }
+      }
+    },
+    {
+      "name": "nickname_31",
+      "age": "adult",
+      "input": {
+        "name": "Léa",
+        "backstory": null,
+        "relationship": "friend",
+        "traits": ["cheerful", "curious"],
+        "affection": "medium",
+        "style": "casual",
+        "nicknames": ["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"],
+        "interests": ["cinéma", "randonnée"],
+        "conversation": {"reply_length": "medium", "use_emoji": true}
+      },
+      "expect": {"error": "invalid_nickname"}
+    },
+    {
+      "name": "nickname_blank",
+      "age": "adult",
+      "input": {
+        "name": "Léa",
+        "backstory": null,
+        "relationship": "friend",
+        "traits": ["cheerful", "curious"],
+        "affection": "medium",
+        "style": "casual",
+        "nicknames": ["   "],
+        "interests": ["cinéma", "randonnée"],
+        "conversation": {"reply_length": "medium", "use_emoji": true}
+      },
+      "expect": {"error": "invalid_nickname"}
+    },
+    {
+      "name": "interests_10",
+      "age": "adult",
+      "input": {
+        "name": "Léa",
+        "backstory": null,
+        "relationship": "friend",
+        "traits": ["cheerful", "curious"],
+        "affection": "medium",
+        "style": "casual",
+        "nicknames": ["Mon chat"],
+        "interests": ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"],
+        "conversation": {"reply_length": "medium", "use_emoji": true}
+      },
+      "expect": {
+        "ok": {
+          "name": "Léa",
+          "backstory": null,
+          "relationship": "friend",
+          "traits": ["cheerful", "curious"],
+          "affection": "medium",
+          "style": "casual",
+          "nicknames": ["Mon chat"],
+          "interests": ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"],
+          "conversation": {"reply_length": "medium", "use_emoji": true}
+        }
+      }
+    },
+    {
+      "name": "interests_11",
+      "age": "adult",
+      "input": {
+        "name": "Léa",
+        "backstory": null,
+        "relationship": "friend",
+        "traits": ["cheerful", "curious"],
+        "affection": "medium",
+        "style": "casual",
+        "nicknames": ["Mon chat"],
+        "interests": ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"],
+        "conversation": {"reply_length": "medium", "use_emoji": true}
+      },
+      "expect": {"error": "too_many_interests"}
+    },
+    {
+      "name": "interest_40",
+      "age": "adult",
+      "input": {
+        "name": "Léa",
+        "backstory": null,
+        "relationship": "friend",
+        "traits": ["cheerful", "curious"],
+        "affection": "medium",
+        "style": "casual",
+        "nicknames": ["Mon chat"],
+        "interests": ["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"],
+        "conversation": {"reply_length": "medium", "use_emoji": true}
+      },
+      "expect": {
+        "ok": {
+          "name": "Léa",
+          "backstory": null,
+          "relationship": "friend",
+          "traits": ["cheerful", "curious"],
+          "affection": "medium",
+          "style": "casual",
+          "nicknames": ["Mon chat"],
+          "interests": ["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"],
+          "conversation": {"reply_length": "medium", "use_emoji": true}
+        }
+      }
+    },
+    {
+      "name": "interest_41",
+      "age": "adult",
+      "input": {
+        "name": "Léa",
+        "backstory": null,
+        "relationship": "friend",
+        "traits": ["cheerful", "curious"],
+        "affection": "medium",
+        "style": "casual",
+        "nicknames": ["Mon chat"],
+        "interests": ["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"],
+        "conversation": {"reply_length": "medium", "use_emoji": true}
+      },
+      "expect": {"error": "invalid_interest"}
+    },
+    {
+      "name": "interest_blank",
+      "age": "adult",
+      "input": {
+        "name": "Léa",
+        "backstory": null,
+        "relationship": "friend",
+        "traits": ["cheerful", "curious"],
+        "affection": "medium",
+        "style": "casual",
+        "nicknames": ["Mon chat"],
+        "interests": [""],
+        "conversation": {"reply_length": "medium", "use_emoji": true}
+      },
+      "expect": {"error": "invalid_interest"}
+    },
+    {
+      "name": "texts_are_cleaned",
+      "age": "adult",
+      "input": {
+        "name": "  Léa\u200b   Martin ",
+        "backstory": "  Née à Lyon.\u200b ",
+        "relationship": "friend",
+        "traits": ["cheerful", "curious"],
+        "affection": "medium",
+        "style": "casual",
+        "nicknames": [" Mon\tchat ", "\u202eRoi"],
+        "interests": ["ciné\u00a0club", "pa\udb40\udc41sta"],
+        "conversation": {"reply_length": "medium", "use_emoji": true}
+      },
+      "expect": {
+        "ok": {
+          "name": "Léa Martin",
+          "backstory": "Née à Lyon.",
+          "relationship": "friend",
+          "traits": ["cheerful", "curious"],
+          "affection": "medium",
+          "style": "casual",
+          "nicknames": ["Mon chat", "Roi"],
+          "interests": ["ciné club", "pasta"],
+          "conversation": {"reply_length": "medium", "use_emoji": true}
+        }
+      }
+    },
+    {
+      "name": "decode_unknown_relationship",
+      "age": "adult",
+      "input": {
+        "name": "Léa",
+        "backstory": null,
+        "relationship": "robot",
+        "traits": ["cheerful", "curious"],
+        "affection": "medium",
+        "style": "casual",
+        "nicknames": ["Mon chat"],
+        "interests": ["cinéma", "randonnée"],
+        "conversation": {"reply_length": "medium", "use_emoji": true}
+      },
+      "expect": {"error": "decode"}
+    },
+    {
+      "name": "decode_unknown_trait",
+      "age": "adult",
+      "input": {
+        "name": "Léa",
+        "backstory": null,
+        "relationship": "friend",
+        "traits": ["jealous"],
+        "affection": "medium",
+        "style": "casual",
+        "nicknames": ["Mon chat"],
+        "interests": ["cinéma", "randonnée"],
+        "conversation": {"reply_length": "medium", "use_emoji": true}
+      },
+      "expect": {"error": "decode"}
+    },
+    {
+      "name": "decode_unknown_affection",
+      "age": "adult",
+      "input": {
+        "name": "Léa",
+        "backstory": null,
+        "relationship": "friend",
+        "traits": ["cheerful", "curious"],
+        "affection": "extreme",
+        "style": "casual",
+        "nicknames": ["Mon chat"],
+        "interests": ["cinéma", "randonnée"],
+        "conversation": {"reply_length": "medium", "use_emoji": true}
+      },
+      "expect": {"error": "decode"}
+    },
+    {
+      "name": "decode_unknown_field",
+      "age": "adult",
+      "input": {
+        "name": "Léa",
+        "backstory": null,
+        "relationship": "friend",
+        "traits": ["cheerful", "curious"],
+        "affection": "medium",
+        "style": "casual",
+        "nicknames": ["Mon chat"],
+        "interests": ["cinéma", "randonnée"],
+        "conversation": {"reply_length": "medium", "use_emoji": true},
+        "voice": "alloy"
+      },
+      "expect": {"error": "decode"}
+    },
+    {
+      "name": "decode_unknown_nested_field",
+      "age": "adult",
+      "input": {
+        "name": "Léa",
+        "backstory": null,
+        "relationship": "friend",
+        "traits": ["cheerful", "curious"],
+        "affection": "medium",
+        "style": "casual",
+        "nicknames": ["Mon chat"],
+        "interests": ["cinéma", "randonnée"],
+        "conversation": {"reply_length": "short", "use_emoji": true, "tone": "x"}
+      },
+      "expect": {"error": "decode"}
+    },
+    {
+      "name": "decode_emoji_not_boolean",
+      "age": "adult",
+      "input": {
+        "name": "Léa",
+        "backstory": null,
+        "relationship": "friend",
+        "traits": ["cheerful", "curious"],
+        "affection": "medium",
+        "style": "casual",
+        "nicknames": ["Mon chat"],
+        "interests": ["cinéma", "randonnée"],
+        "conversation": {"reply_length": "short", "use_emoji": "yes"}
+      },
+      "expect": {"error": "decode"}
+    },
+    {
+      "name": "decode_backstory_not_text",
+      "age": "adult",
+      "input": {
+        "name": "Léa",
+        "backstory": 12,
+        "relationship": "friend",
+        "traits": ["cheerful", "curious"],
+        "affection": "medium",
+        "style": "casual",
+        "nicknames": ["Mon chat"],
+        "interests": ["cinéma", "randonnée"],
+        "conversation": {"reply_length": "medium", "use_emoji": true}
+      },
+      "expect": {"error": "decode"}
+    },
+    {
+      "name": "decode_name_not_text",
+      "age": "adult",
+      "input": {
+        "name": null,
+        "backstory": null,
+        "relationship": "friend",
+        "traits": ["cheerful", "curious"],
+        "affection": "medium",
+        "style": "casual",
+        "nicknames": ["Mon chat"],
+        "interests": ["cinéma", "randonnée"],
+        "conversation": {"reply_length": "medium", "use_emoji": true}
+      },
+      "expect": {"error": "decode"}
+    },
+    {
+      "name": "decode_missing_field",
+      "age": "adult",
+      "input": {
+        "backstory": null,
+        "relationship": "friend",
+        "traits": ["cheerful", "curious"],
+        "affection": "medium",
+        "style": "casual",
+        "nicknames": ["Mon chat"],
+        "interests": ["cinéma", "randonnée"],
+        "conversation": {"reply_length": "medium", "use_emoji": true}
+      },
+      "expect": {"error": "decode"}
+    }
+  ]
+}

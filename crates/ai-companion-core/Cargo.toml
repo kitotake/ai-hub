@@ -1,0 +1,12 @@
+[package]
+name = "ai-companion-core"
+version = "0.0.2"
+edition = "2021"
+description = "Noyau pur d'AI Companion (sans Tauri, sans réseau) : appels uniquement sur demande, disponibilités, profil, mémoire, consignes de sécurité."
+publish = false
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+serde_json = "1"

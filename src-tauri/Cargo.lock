@@ -18,9 +18,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "ai-companion-core"
+version = "0.0.2"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "ai-hub"
 version = "0.0.2"
 dependencies = [
+ "ai-companion-core",
  "ai-hub-logic",
  "serde",
  "serde_json",

@@ -8,10 +8,12 @@ on:
     branches: [android, "android/**"]
     paths:
       - "android/**"
+      - "contract/**" # fixtures partagées avec le noyau Companion (rejouées par les tests Kotlin)
       - ".github/workflows/android.yml"
   pull_request:
     paths:
       - "android/**"
+      - "contract/**" # fixtures partagées avec le noyau Companion (rejouées par les tests Kotlin)
       - ".github/workflows/android.yml"
   workflow_dispatch:
     inputs:
