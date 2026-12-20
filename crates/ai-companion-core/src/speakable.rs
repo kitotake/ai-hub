@@ -462,6 +462,41 @@ mod tests {
     }
 
     #[test]
+    fn two_sentences_that_fill_a_chunk_exactly_stay_together_and_one_more_character_splits_them() {
+        let first = format!("{}.", "a".repeat(98)); // 99 caractères
+        let second = format!("{}.", "b".repeat(99)); // 100 caractères
+        let line = format!("{first} {second}");
+        assert_eq!(char_count(&line), MAX_CHUNK_CHARS);
+        assert_eq!(say(&line), [line.as_str()]);
+
+        let longer = format!("{}.", "b".repeat(100)); // 101 caractères
+        assert_eq!(
+            say(&format!("{first} {longer}")),
+            [first.as_str(), longer.as_str()]
+        );
+    }
+
+    #[test]
+    fn a_sentence_of_exactly_the_limit_is_kept_whole() {
+        // Cent quatre-vingt-dix caractères de propositions, puis dix : 200 en tout, avec des virgules.
+        let sentence = format!("{}{}.", "xxxxxxxx, ".repeat(19), "y".repeat(9));
+        assert_eq!(char_count(&sentence), MAX_CHUNK_CHARS);
+        // Précédée d'une phrase courte, elle ne doit pas être recoupée pour se glisser à côté d'elle.
+        assert_eq!(
+            say(&format!("Salut. {sentence}")),
+            ["Salut.", sentence.as_str()]
+        );
+    }
+
+    #[test]
+    fn words_that_fill_a_chunk_exactly_stay_together() {
+        let (a, b, c) = ("a".repeat(100), "b".repeat(99), "c".repeat(10));
+        let chunks = say(&format!("{a} {b} {c}"));
+        assert_eq!(chunks, [format!("{a} {b}"), c]);
+        assert_eq!(char_count(&chunks[0]), MAX_CHUNK_CHARS);
+    }
+
+    #[test]
     fn a_paragraph_break_is_always_a_pause() {
         assert_eq!(say("Un.\n\nDeux.\nTrois."), ["Un.", "Deux.", "Trois."]);
         assert_eq!(say("Un.\r\nDeux.\rTrois."), ["Un.", "Deux.", "Trois."]);

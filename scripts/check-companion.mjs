@@ -20,6 +20,10 @@ export const CONSUMERS = {
 export const NOT_REPLAYED = {
   kotlin: {
     "memory-state.json": "la mémoire n'est pas encore reprise côté Android",
+    "voice-settings.json": "la voix n'est pas encore reprise côté Android : elle arrive avec son écran",
+    "voice-selection.json": "la voix n'est pas encore reprise côté Android : elle arrive avec son écran",
+    "voice-transitions.json": "la voix n'est pas encore reprise côté Android : elle arrive avec son écran",
+    "speakable-cases.json": "la voix n'est pas encore reprise côté Android : elle arrive avec son écran",
   },
   typescript: {
     "text-cases.json": "le nettoyage de texte n'existe que dans le noyau",
