@@ -4,7 +4,17 @@ import { checkCompanion, NOT_REPLAYED } from "../scripts/check-companion.mjs";
 
 const doc = JSON.stringify({ description: "un fichier de contrat" });
 // Doit contenir tous les fichiers cités dans NOT_REPLAYED, sinon leurs exemptions sont signalées.
-const names = ["vocabulary.json", "text-cases.json", "availability-invalid.json", "memory-state.json", "profiles.json"];
+const names = [
+  "vocabulary.json",
+  "text-cases.json",
+  "availability-invalid.json",
+  "memory-state.json",
+  "profiles.json",
+  "voice-settings.json",
+  "voice-selection.json",
+  "voice-transitions.json",
+  "speakable-cases.json",
+];
 const fixtures = (list = names) => new Map(list.map((n) => [n, doc]));
 
 /** Des sources où chaque langage cite exactement ce qu'il doit rejouer. */

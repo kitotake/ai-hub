@@ -1,6 +1,8 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { api } from "../api";
-import { MEMORY_KINDS, type CompanionProfile, type MemoryItem, type MemoryKind, type MemoryState, type Relationship } from "../companion/contract";
+import { DEFAULT_VOICE_SETTINGS, MEMORY_KINDS, type CompanionProfile, type MemoryItem, type MemoryKind, type MemoryState, type Relationship, type VoiceSettings } from "../companion/contract";
+import { VoiceConversation } from "./VoiceConversation";
+import { VoiceSettingsSection } from "./VoiceSettings";
 
 const makeProfile = (): CompanionProfile => ({ name: "Alex", backstory: null, relationship: "friend", traits: ["gentle", "thoughtful"], affection: "medium", style: "warm", nicknames: [], interests: [], conversation: { reply_length: "medium", use_emoji: true } });
 const labels: Record<MemoryKind, string> = { name: "Prénom", preference: "Préférence", interest: "Centre d’intérêt", habit: "Habitude", topic: "Sujet", goal: "Objectif", relational_preference: "Préférence relationnelle" };
@@ -20,6 +22,7 @@ export function Companion() {
   const [id] = useState(companionId);
   const [profile, setProfile] = useState(makeProfile);
   const [memory, setMemory] = useState<MemoryState>({ settings: { enabled: false, allowed_kinds: [...MEMORY_KINDS] }, items: [] });
+  const [voice, setVoice] = useState<VoiceSettings>(DEFAULT_VOICE_SETTINGS);
   const [draft, setDraft] = useState("");
   const [kind, setKind] = useState<MemoryKind>("interest");
   const [loading, setLoading] = useState(true);
@@ -29,7 +32,7 @@ export function Companion() {
   const [notice, setNotice] = useState<string | null>(null);
   const refresh = useCallback(async () => {
     setLoading(true); setError(null);
-    try { const data = await api.companionState(id); if (data.profile) setProfile(data.profile); setMemory(data.memory); }
+    try { const data = await api.companionState(id); if (data.profile) setProfile(data.profile); setMemory(data.memory); setVoice(data.voice); }
     catch (e) { setError(String(e)); }
     finally { setLoading(false); }
   }, [id]);
@@ -46,6 +49,7 @@ export function Companion() {
   const addMemory = (event: FormEvent) => { event.preventDefault(); const value = draft.trim(); if (!value) return; void run(() => api.addCompanionMemory(id, kind, value), "Souvenir ajouté.").then((ok) => { if (ok) setDraft(""); }); };
   const updateMemory = (item: MemoryItem, text: string) => void run(() => api.updateCompanionMemory(id, item.id, text), "Souvenir modifié.");
   const deleteMemory = (item: MemoryItem) => void run(() => api.deleteCompanionMemory(id, item.id), "Souvenir supprimé.");
+  const saveVoice = (next: VoiceSettings) => run(async () => { const data = await api.saveCompanionVoice(id, next); setVoice(data.voice); return data; }, "Voix enregistrée sur cet appareil.");
   const clearMemory = () => { if (window.confirm("Supprimer tous les souvenirs de ce compagnon ?")) void run(() => api.clearCompanionMemory(id), "Tous les souvenirs ont été supprimés."); };
 
   return <main className="companion">
@@ -58,7 +62,8 @@ export function Companion() {
       <section><h2>Mémoire privée</h2><label className="check"><input type="checkbox" checked={memory.settings.enabled} disabled={loading || busy} onChange={(e) => toggleMemory(e.target.checked)}/> Autoriser la mémoire</label><p className="companion-note">Les souvenirs sont conservés dans le stockage natif AI Hub, séparément pour ce compagnon. Désactivée, la mémoire n’est pas utilisable par le moteur.</p>
         {loading ? <p role="status">Chargement des souvenirs…</p> : <><form onSubmit={addMemory}><select aria-label="Catégorie du souvenir" value={kind} onChange={(e) => setKind(e.target.value as MemoryKind)}>{MEMORY_KINDS.map((k) => <option key={k} value={k}>{labels[k]}</option>)}</select><input aria-label="Nouveau souvenir" placeholder="Ajouter un souvenir" value={draft} onChange={(e) => setDraft(e.target.value)}/><button disabled={busy || !memory.settings.enabled}>Ajouter</button></form><ul className="memory-list">{memory.items.map((item) => <li key={item.id}><input aria-label={`Modifier : ${labels[item.kind]}`} defaultValue={item.text} onBlur={(e) => { if (e.target.value !== item.text) updateMemory(item, e.target.value); }}/><button className="delete-memory" disabled={busy} onClick={() => deleteMemory(item)}>Supprimer</button></li>)}</ul><button className="clear-data" disabled={busy || !memory.items.length} onClick={clearMemory}>Effacer tous les souvenirs</button></>}
       </section>
-    </div> : <section className="companion-chat"><div className="companion-welcome"><div className="avatar">{profile.name.trim().slice(0, 1).toUpperCase() || "♡"}</div><h2>Bonjour, je suis {profile.name || "ton compagnon"}.</h2><p>Je suis une intelligence artificielle. Configure un fournisseur pour démarrer la discussion.</p></div><div className="provider-needed"><strong>Connexion IA non configurée</strong><span>La mémoire et le profil sont chargés depuis le stockage natif.</span><button onClick={() => setSettings(true)}>Personnaliser mon compagnon</button></div></section>}
+      <VoiceSettingsSection name={profile.name} saved={voice} busy={busy || loading} onSave={saveVoice} />
+    </div> : <section className="companion-chat"><div className="companion-welcome"><div className="avatar">{profile.name.trim().slice(0, 1).toUpperCase() || "♡"}</div><h2>Bonjour, je suis {profile.name || "ton compagnon"}.</h2><p>Je suis une intelligence artificielle. Configure un fournisseur pour démarrer la discussion.</p></div><div className="provider-needed"><strong>Connexion IA non configurée</strong><span>La mémoire et le profil sont chargés depuis le stockage natif.</span><button onClick={() => setSettings(true)}>Personnaliser mon compagnon</button></div>{!loading && <VoiceConversation companionId={id} name={profile.name} settings={voice} onOpenSettings={() => setSettings(true)} />}</section>}
     <footer className="companion-footer">AI Companion est une IA. Elle encourage les liens avec les personnes de confiance.</footer>
   </main>;
 }

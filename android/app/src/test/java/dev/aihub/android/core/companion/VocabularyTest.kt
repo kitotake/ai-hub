@@ -25,8 +25,13 @@ class VocabularyTest {
         "profile_error" to ProfileError.entries.map { it.wire },
     )
 
-    /** Pas encore reprises côté Android : la mémoire arrive avec son écran. */
-    private val notMirroredYet = setOf("memory_kind", "memory_error")
+    /** Pas encore reprises côté Android : la mémoire et la voix arrivent avec leur écran. */
+    private val notMirroredYet = setOf(
+        "memory_kind", "memory_error",
+        "processing", "voice_quality", "input_mode", "speech_origin", "voice_error", "voice_block",
+        "choice_basis", "voice_user_event", "voice_assistant_event", "voice_system_event",
+        "voice_state", "voice_action",
+    )
 
     @Test
     fun mirroredEnumerationsUseTheContractNamesInTheContractOrder() {
@@ -77,8 +82,14 @@ class VocabularyTest {
             "availability_periods" to Availability.MAX_PERIODS,
         )
         for ((key, value) in mine) assertEquals(key, limits.getInt(key), value)
-        // La mémoire n'est pas encore reprise : ses limites restent à reprendre avec elle.
-        val pending = setOf("memory_items", "memory_text_chars")
+        // La mémoire et la voix ne sont pas encore reprises : leurs limites restent à reprendre avec elles.
+        val pending = setOf(
+            "memory_items", "memory_text_chars",
+            "voice_rate_min_percent", "voice_rate_max_percent", "voice_pitch_min_percent",
+            "voice_pitch_max_percent", "voice_volume_min_percent", "voice_volume_max_percent",
+            "voice_id_chars", "voice_notice_version", "voice_silence_timeout_secs",
+            "voice_utterance_limit_secs", "voice_idle_timeout_secs", "speech_chunk_chars", "speech_max_chars",
+        )
         assertEquals(limits.keySet(), mine.keys + pending)
     }
 }

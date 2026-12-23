@@ -588,3 +588,398 @@ test("U34 closing the provider picker returns focus to Add instance", () =>
     await page.getByRole("dialog").waitFor({ state: "detached" });
     assert.equal(await focusedLabel(), "Add instance");
   }));
+
+// ---- AI Companion: voice (phase 4). The web speech engines are replaced by fakes the test drives.
+
+/** Runs in the page, before the app: fake `speechSynthesis`, `SpeechSynthesisUtterance` and a speech recognizer. */
+function installFakeSpeech(config) {
+  const state = { spoken: [], cancels: 0, recognizers: [], current: null, autoEnd: config.autoEnd !== false };
+  window.__speech = state;
+  const toVoice = (v) => ({ voiceURI: v.id, name: v.name, lang: v.lang, localService: v.local, default: false });
+  const voices = config.voices.map(toVoice);
+  const listeners = new Set();
+  class FakeUtterance {
+    constructor(text) { this.text = text; this.voice = null; this.lang = ""; this.rate = 1; this.pitch = 1; this.volume = 1; this.onend = null; this.onerror = null; }
+  }
+  const synth = {
+    getVoices: () => voices,
+    addEventListener: (type, listener) => { if (type === "voiceschanged") listeners.add(listener); },
+    removeEventListener: (type, listener) => { listeners.delete(listener); },
+    speak: (u) => {
+      state.spoken.push({ text: u.text, voiceURI: u.voice ? u.voice.voiceURI : null, lang: u.lang, rate: u.rate, pitch: u.pitch, volume: u.volume });
+      state.current = u;
+      if (state.autoEnd) setTimeout(() => { if (state.current === u) { state.current = null; if (u.onend) u.onend({}); } }, 0);
+    },
+    cancel: () => {
+      state.cancels += 1;
+      const u = state.current;
+      state.current = null;
+      if (u) setTimeout(() => { if (u.onerror) u.onerror({ error: "interrupted" }); }, 0);
+    },
+  };
+  if (config.synthesis === false) Object.defineProperty(window, "speechSynthesis", { value: undefined, configurable: true });
+  else Object.defineProperty(window, "speechSynthesis", { value: synth, configurable: true });
+  window.SpeechSynthesisUtterance = FakeUtterance;
+  state.finishReading = () => { const u = state.current; state.current = null; if (u && u.onend) u.onend({}); };
+  state.setVoices = (next) => { voices.splice(0, voices.length, ...next.map(toVoice)); listeners.forEach((l) => l()); };
+
+  class FakeRecognition {
+    constructor() {
+      this.lang = ""; this.continuous = false; this.interimResults = false; this.maxAlternatives = 1;
+      this.onspeechstart = null; this.onresult = null; this.onerror = null; this.onend = null;
+      this.started = false; this.stopped = false; this.aborted = false; this.heard = "";
+      state.recognizers.push(this);
+    }
+    start() { this.started = true; }
+    stop() { this.stopped = true; setTimeout(() => { if (this.aborted) return; this.deliver(); if (this.onend) this.onend(); }, 0); }
+    abort() { this.aborted = true; }
+    deliver() {
+      if (!this.heard || !this.onresult) return;
+      this.onresult({ results: [Object.assign([{ transcript: this.heard }], { isFinal: true })] });
+    }
+  }
+  // Chromium has the real constructors: both names are replaced (or removed) so the app can only meet the fake.
+  const recognition = config.recognition ? FakeRecognition : undefined;
+  Object.defineProperty(window, "SpeechRecognition", { value: recognition, configurable: true, writable: true });
+  Object.defineProperty(window, "webkitSpeechRecognition", { value: recognition, configurable: true, writable: true });
+  const last = () => state.recognizers[state.recognizers.length - 1];
+  state.say = (text) => { const r = last(); r.heard = text; if (r.onspeechstart) r.onspeechstart(); };
+  state.endOfSpeech = () => { const r = last(); r.deliver(); if (r.onend) r.onend(); };
+}
+const speechInit = (config) => `(${installFakeSpeech.toString()})(${JSON.stringify(config)})`;
+const VOICES = [
+  { id: "fr-denise", name: "Denise", lang: "fr-FR", local: true },
+  { id: "fr-henri", name: "Henri", lang: "fr-FR", local: true },
+  { id: "fr-aria", name: "Aria Online (Natural)", lang: "fr-FR", local: false },
+  { id: "en-alice", name: "Alice", lang: "en-US", local: true },
+];
+const SPEECH = speechInit({ voices: VOICES, recognition: true });
+const COMPANION_ID = "00000000-0000-4000-8000-000000000001";
+
+async function openCompanion(page) {
+  await page.goto(`${indexUrl}?companion&companionId=${COMPANION_ID}`);
+  await page.getByRole("heading", { name: "AI Companion" }).waitFor();
+  await page.getByRole("button", { name: "Personnaliser", exact: true }).waitFor();
+}
+async function openVoiceSettings(page) {
+  await openCompanion(page);
+  await page.getByRole("button", { name: "Personnaliser", exact: true }).click();
+  await page.getByRole("heading", { name: "Voix", exact: true }).waitFor();
+}
+async function acknowledgeVoiceNotice(page) {
+  await page.getByRole("button", { name: "J’ai compris" }).click();
+  await page.locator("section.voice select").waitFor();
+}
+const ready = (page) => page.getByText("Prête. Touche le micro pour parler.");
+const listening = (page) => page.getByText("Je t’écoute…");
+const startConversation = (page) => page.getByRole("button", { name: "Démarrer la conversation vocale" }).click();
+const micOpen = (page) => page.locator('.voice-mic[data-open="true"]').count();
+const recognizers = (page) => page.evaluate(() => window.__speech.recognizers.map((r) => ({ started: r.started, stopped: r.stopped, aborted: r.aborted, lang: r.lang })));
+
+test("U35 voice settings: the information comes first; acknowledging it saves it and unlocks the controls", () =>
+  scenario(async (page, h) => {
+    await openVoiceSettings(page);
+    await page.locator("section.voice").scrollIntoViewIfNeeded();
+    await h.shot("u35-voice-notice");
+    const notice = page.getByRole("note");
+    assert.ok(await notice.getByText("Tu parles à une intelligence artificielle").isVisible());
+    assert.ok(await notice.getByText("aucun enregistrement", { exact: false }).isVisible());
+    assert.equal(await page.locator("section.voice select").count(), 0, "aucun réglage avant l’information");
+    await acknowledgeVoiceNotice(page);
+    assert.equal(await notice.count(), 0);
+    const { voice } = await h.lastCall("save_companion_voice");
+    assert.equal(voice.acknowledged_notice, 1);
+    // Les réglages les plus prudents restent en place : rien en ligne, appuyer pour parler.
+    assert.equal(voice.allow_cloud, false);
+    assert.equal(voice.input_mode, "push_to_talk");
+    assert.equal(voice.read_replies_aloud, false);
+    assert.ok(await page.getByText("Voix enregistrée sur cet appareil.").isVisible());
+    await page.locator("section.voice").scrollIntoViewIfNeeded();
+    await h.shot("u35-voice-controls");
+    await page.locator("section.voice .voice-buttons").last().scrollIntoViewIfNeeded();
+    await h.shot("u35-voice-controls-end");
+  }, { init: SPEECH }));
+
+test("U36 voice picker: online voices stay disabled until allowed; the choice is saved with the platform identifier", () =>
+  scenario(async (page, h) => {
+    await openVoiceSettings(page);
+    await acknowledgeVoiceNotice(page);
+    const select = page.locator("section.voice select");
+    const option = (id) => select.locator(`option[value="${id}"]`);
+    assert.deepEqual(await select.locator("optgroup").evaluateAll((groups) => groups.map((g) => g.label)), ["Français", "Autres langues"]);
+    assert.equal(await option("fr-aria").isDisabled(), true, "voix en ligne : désactivée sans accord");
+    assert.equal(await option("fr-denise").isDisabled(), false);
+    assert.match(await option("fr-aria").innerText(), /en ligne/);
+    assert.match(await option("fr-aria").innerText(), /haute qualité/);
+
+    await page.getByRole("checkbox", { name: "Autoriser les services en ligne" }).check();
+    assert.equal(await option("fr-aria").isDisabled(), false);
+    await select.selectOption("fr-henri");
+    await page.getByRole("button", { name: "Enregistrer la voix" }).click();
+    await page.getByText("Voix enregistrée sur cet appareil.").waitFor();
+    const { voice } = await h.lastCall("save_companion_voice");
+    assert.equal(voice.voice_id, "fr-henri");
+    assert.equal(voice.allow_cloud, true);
+    assert.equal(await page.getByRole("button", { name: "Enregistrer la voix" }).isDisabled(), true, "plus rien à enregistrer");
+    await page.getByText("Voix utilisée : Henri.").waitFor();
+  }, { init: SPEECH }));
+
+test("U37 preview: the sample is read with the chosen voice and the slider values, and can be stopped", () =>
+  scenario(async (page) => {
+    await openVoiceSettings(page);
+    await acknowledgeVoiceNotice(page);
+    await page.locator("section.voice select").selectOption("fr-henri");
+    const [rate, pitch, volume] = await page.locator('section.voice input[type="range"]').all();
+    await rate.focus(); await rate.press("End"); // 200 %
+    await pitch.focus(); await pitch.press("Home"); // 50 %
+    await volume.focus(); await volume.press("ArrowLeft"); await volume.press("ArrowLeft"); // 90 %
+    assert.equal(await page.locator("section.voice output").first().innerText(), "200 %");
+
+    await page.getByRole("button", { name: "Écouter un exemple" }).click();
+    await page.getByRole("button", { name: "Arrêter" }).waitFor();
+    const spoken = await page.evaluate(() => window.__speech.spoken);
+    assert.equal(spoken.length, 1);
+    assert.deepEqual(spoken[0], { text: "Bonjour, je suis Alex. Voici ma voix.", voiceURI: "fr-henri", lang: "fr-FR", rate: 2, pitch: 0.5, volume: 0.9 });
+
+    const cancelsBefore = await page.evaluate(() => window.__speech.cancels);
+    await page.getByRole("button", { name: "Arrêter" }).click();
+    await page.getByRole("button", { name: "Écouter un exemple" }).waitFor();
+    assert.ok((await page.evaluate(() => window.__speech.cancels)) > cancelsBefore, "la lecture a été coupée");
+  }, { init: speechInit({ voices: VOICES, recognition: true, autoEnd: false }) }));
+
+test("U38 a rejected voice save shows the backend message and keeps the changes", () =>
+  scenario(async (page, h) => {
+    await openVoiceSettings(page);
+    await acknowledgeVoiceNotice(page);
+    const rate = page.locator('section.voice input[type="range"]').first();
+    await rate.focus(); await rate.press("End");
+    await h.mock(() => window.__mock.failNext("save_companion_voice", "Voice settings rejected: RateOutOfRange"));
+    await page.getByRole("button", { name: "Enregistrer la voix" }).click();
+    await page.getByRole("alert").getByText("Voice settings rejected: RateOutOfRange").waitFor();
+    assert.equal(await rate.inputValue(), "200", "le brouillon est conservé");
+    assert.equal(await page.getByRole("button", { name: "Enregistrer la voix" }).isDisabled(), false, "on peut réessayer");
+  }, { init: SPEECH }));
+
+test("U39 the voice section fits the 260 px column: nothing overflows sideways", () =>
+  scenario(async (page, h) => {
+    const overflow = () => page.evaluate(() => {
+      const limit = document.documentElement.clientWidth;
+      const bad = [];
+      for (const el of document.querySelectorAll(".voice, .voice *, .voice-panel, .voice-panel *")) {
+        const r = el.getBoundingClientRect();
+        if (r.width > 0 && (r.right > limit + 0.5 || r.left < -0.5)) bad.push(`${el.tagName}.${el.className} ${Math.round(r.left)}→${Math.round(r.right)}`);
+      }
+      return { bad, scroll: document.documentElement.scrollWidth, limit };
+    });
+    // Le bouton d'action de l'en-tête ne doit recouvrir ni le titre, ni le sous-titre, ni le repère.
+    const headerOverlaps = () => page.evaluate(() => {
+      const head = document.querySelector(".companion-head");
+      const action = head.querySelector(":scope > button").getBoundingClientRect();
+      const touches = (b) => !(b.right <= action.left || b.left >= action.right || b.bottom <= action.top || b.top >= action.bottom);
+      return [...head.querySelectorAll("h1, p, .companion-mark, :scope > div > button")]
+        .filter((el) => touches(el.getBoundingClientRect()))
+        .map((el) => el.tagName);
+    });
+    await openVoiceSettings(page);
+    assert.deepEqual(await headerOverlaps(), [], "en-tête");
+    let measured = await overflow();
+    assert.deepEqual(measured.bad, [], "information");
+    assert.ok(measured.scroll <= measured.limit);
+    await acknowledgeVoiceNotice(page);
+    await page.getByRole("checkbox", { name: "Autoriser les services en ligne" }).check();
+    await page.getByRole("radio", { name: /Mains libres/ }).check();
+    measured = await overflow();
+    assert.deepEqual(measured.bad, [], "réglages");
+    assert.ok(measured.scroll <= measured.limit, "la page ne défile pas latéralement (en-tête compris)");
+    await page.locator("section.voice .voice-buttons").last().scrollIntoViewIfNeeded();
+    await h.shot("u39-voice-260px");
+
+    // La vue discussion, avec le panneau de conversation vocale ouvert et le micro allumé.
+    await page.getByRole("button", { name: "Conversation", exact: true }).click();
+    await startConversation(page);
+    await page.getByRole("button", { name: "Parler", exact: true }).click();
+    await listening(page).waitFor();
+    assert.deepEqual(await headerOverlaps(), [], "en-tête (conversation)");
+    measured = await overflow();
+    assert.deepEqual(measured.bad, [], "conversation");
+    assert.ok(measured.scroll <= measured.limit);
+    await h.shot("u39-voice-panel-260px");
+  }, { init: SPEECH }));
+
+test("U40 voice conversation, push to talk: the microphone indicator is lit only while listening", () =>
+  scenario(async (page, h) => {
+    await openCompanion(page);
+    await h.mock(() => { window.__mock.voice.reply = (a) => `Bien reçu : ${a.transcript}`; });
+
+    await startConversation(page);
+    await ready(page).waitFor();
+    assert.ok(await page.getByText("Micro fermé").isVisible());
+    assert.equal((await recognizers(page)).length, 0, "le micro n’est pas ouvert à l’ouverture");
+
+    await page.getByRole("button", { name: "Parler", exact: true }).click();
+    await listening(page).waitFor();
+    assert.equal(await micOpen(page), 1);
+    assert.ok(await page.getByText("Micro ouvert").isVisible());
+    assert.deepEqual(await recognizers(page), [{ started: true, stopped: false, aborted: false, lang: "fr-FR" }]);
+    await h.shot("u40-listening");
+
+    await page.evaluate(() => window.__speech.say("Bonjour toi"));
+    await page.getByRole("button", { name: "Envoyer" }).click();
+    await page.getByText("Je parle…").waitFor();
+    assert.equal(await micOpen(page), 0, "le micro est fermé pendant que l’assistante parle");
+    const line = (who) => page.locator(".voice-line").filter({ has: page.locator("b", { hasText: new RegExp(`^${who}$`) }) });
+    await line("Toi").filter({ hasText: "Bonjour toi" }).waitFor();
+    await line("Alex").filter({ hasText: "Bien reçu : Bonjour toi" }).waitFor();
+    assert.deepEqual((await page.evaluate(() => window.__speech.spoken)).map((s) => [s.text, s.voiceURI]), [["Bien reçu : Bonjour toi", "fr-denise"]]);
+    assert.deepEqual(await h.lastCall("companion_reply"), { companionId: COMPANION_ID, transcript: "Bonjour toi", voice: true });
+    await h.shot("u40-speaking");
+
+    await page.evaluate(() => window.__speech.finishReading());
+    await ready(page).waitFor();
+    assert.equal(await micOpen(page), 0);
+    assert.equal((await recognizers(page)).length, 1, "rien n’a rouvert le micro");
+    assert.ok((await h.calls()).filter((c) => c === "companion_voice_step").length >= 6);
+
+    await page.getByRole("button", { name: "Quitter" }).click();
+    await page.getByRole("button", { name: "Démarrer la conversation vocale" }).waitFor();
+  }, { init: speechInit({ voices: VOICES, recognition: true, autoEnd: false }) }));
+
+test("U41 without a configured AI, the turn ends politely and the microphone stays closed", () =>
+  scenario(async (page) => {
+    await openCompanion(page);
+    await startConversation(page);
+    await page.getByRole("button", { name: "Parler", exact: true }).click();
+    await page.evaluate(() => window.__speech.say("Salut"));
+    await page.getByRole("button", { name: "Envoyer" }).click();
+    await page.getByRole("alert").getByText("La connexion IA n’est pas configurée").waitFor();
+    await ready(page).waitFor();
+    assert.equal(await micOpen(page), 0);
+    assert.equal((await page.evaluate(() => window.__speech.spoken)).length, 0, "rien n’est lu sans réponse");
+    assert.equal((await recognizers(page)).length, 1, "pas de nouvelle écoute");
+  }, { init: SPEECH }));
+
+test("U42 when the core says a conversation cannot start, the panel explains why and leads to the settings", () =>
+  scenario(async (page, h) => {
+    await openCompanion(page);
+    await h.mock(() => { window.__mock.voice.readiness = "cloud_not_allowed"; });
+    await page.getByRole("button", { name: "Personnaliser", exact: true }).click();
+    await page.getByRole("button", { name: "Conversation", exact: true }).click();
+    await page.getByText("La reconnaissance vocale passe ici par un service en ligne.").waitFor();
+    assert.equal(await page.getByRole("button", { name: "Démarrer la conversation vocale" }).count(), 0);
+
+    // Ce que l'interface a annoncé au noyau : ce que la fenêtre sait faire, et rien d'inventé.
+    const asked = await h.lastCall("companion_voice_readiness");
+    assert.equal(asked.language, "fr-FR");
+    assert.equal(asked.callActive, false);
+    assert.equal(asked.capabilities.speech_output, true);
+    assert.equal(asked.capabilities.speech_input, "cloud", "la reconnaissance du navigateur n’est jamais présentée comme locale");
+    assert.deepEqual(asked.capabilities.voices.map((v) => [v.id, v.processing, v.quality]), [
+      ["fr-denise", "on_device", "standard"], ["fr-henri", "on_device", "standard"],
+      ["fr-aria", "cloud", "enhanced"], ["en-alice", "on_device", "standard"],
+    ]);
+
+    await page.getByRole("button", { name: "Ouvrir les réglages de la voix" }).click();
+    await page.getByRole("heading", { name: "Voix", exact: true }).waitFor();
+  }, { init: SPEECH }));
+
+test("U43 without a recognizer in this window, the screen says so and the voice can still be chosen", () =>
+  scenario(async (page, h) => {
+    await openCompanion(page);
+    await h.mock(() => { window.__mock.voice.readiness = "no_speech_input"; });
+    await page.getByRole("button", { name: "Personnaliser", exact: true }).click();
+    await page.getByRole("button", { name: "J’ai compris" }).click();
+    await page.getByText("Reconnaissance vocale : non disponible dans cette fenêtre pour l’instant.", { exact: false }).waitFor();
+    assert.equal(await page.locator("section.voice select").isEnabled(), true);
+    await page.getByRole("button", { name: "Conversation", exact: true }).click();
+    await page.getByText("La reconnaissance vocale n’est pas disponible dans cette fenêtre pour l’instant.", { exact: false }).waitFor();
+    assert.equal((await h.lastCall("companion_voice_readiness")).capabilities.speech_input, null);
+  }, { init: speechInit({ voices: VOICES, recognition: false }) }));
+
+test("U44 without speech synthesis, nothing can be previewed and the screen says so", () =>
+  scenario(async (page, h) => {
+    await openVoiceSettings(page);
+    await acknowledgeVoiceNotice(page);
+    await page.getByText("Lecture à voix haute : non disponible dans cette fenêtre", { exact: false }).waitFor();
+    assert.equal(await page.locator("section.voice select").isDisabled(), true);
+    assert.equal(await page.getByRole("button", { name: "Écouter un exemple" }).isDisabled(), true);
+    assert.equal((await h.lastCall("companion_choose_voice")).capabilities.speech_output, false);
+  }, { init: speechInit({ voices: [], recognition: false, synthesis: false }) }));
+
+test("U45 the microphone closes when the user cancels or quits, leaves the screen, or hides the window", () =>
+  scenario(async (page) => {
+    await openCompanion(page);
+    const startListening = async () => {
+      await startConversation(page);
+      await page.getByRole("button", { name: "Parler", exact: true }).click();
+      await listening(page).waitFor();
+    };
+
+    await startListening(); // 0 : « Annuler »
+    await page.getByRole("button", { name: "Annuler" }).click();
+    await page.getByText("Micro fermé").waitFor();
+    assert.equal((await recognizers(page))[0].aborted, true);
+
+    await page.getByRole("button", { name: "Parler", exact: true }).click(); // 1 : on quitte l'écran en écoutant
+    await listening(page).waitFor();
+    assert.equal((await recognizers(page))[1].aborted, false);
+    await page.getByRole("button", { name: "Personnaliser", exact: true }).click();
+    assert.equal((await recognizers(page))[1].aborted, true, "quitter l’écran ferme le micro");
+    await page.getByRole("button", { name: "Conversation", exact: true }).click();
+
+    await startListening(); // 2 : fenêtre masquée
+    await page.evaluate(() => {
+      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await page.getByText("Le micro s’est coupé : la fenêtre n’est plus visible.").waitFor();
+    assert.equal((await recognizers(page))[2].aborted, true);
+    await page.getByText("Micro fermé").waitFor();
+    await page.evaluate(() => { delete document.visibilityState; });
+
+    await page.getByRole("button", { name: "Parler", exact: true }).click(); // 3 : « Quitter »
+    await listening(page).waitFor();
+    await page.getByRole("button", { name: "Quitter" }).click();
+    await page.getByRole("button", { name: "Démarrer la conversation vocale" }).waitFor();
+    assert.equal((await recognizers(page))[3].aborted, true);
+    assert.equal(await micOpen(page), 0);
+  }, { init: SPEECH }));
+
+test("U46 hands free: the microphone reopens after each reading, and cancelling closes it for good", () =>
+  scenario(async (page, h) => {
+    await openVoiceSettings(page);
+    await acknowledgeVoiceNotice(page);
+    await h.mock(() => { window.__mock.voice.reply = (a) => `Bien reçu : ${a.transcript}`; });
+    await page.getByRole("radio", { name: /Mains libres/ }).check();
+    await page.getByRole("button", { name: "Enregistrer la voix" }).click();
+    await page.getByText("Voix enregistrée sur cet appareil.").waitFor();
+    await page.getByRole("button", { name: "Conversation", exact: true }).click();
+
+    await startConversation(page); // l'utilisateur ouvre explicitement la conversation : le micro s'ouvre
+    await listening(page).waitFor();
+    assert.equal((await recognizers(page)).length, 1);
+    await page.evaluate(() => { window.__speech.say("Coucou"); window.__speech.endOfSpeech(); }); // le moteur finit tout seul
+    await page.getByText("Je parle…").waitFor();
+    assert.equal(await micOpen(page), 0);
+    await page.evaluate(() => window.__speech.finishReading());
+    await listening(page).waitFor(); // la lecture est finie : le micro se rouvre
+    assert.equal((await recognizers(page)).length, 2);
+
+    await page.getByRole("button", { name: "Annuler" }).click();
+    await ready(page).waitFor();
+    assert.equal((await recognizers(page))[1].aborted, true);
+    assert.equal((await recognizers(page)).length, 2, "pas de boucle d’écoute");
+    assert.equal(await micOpen(page), 0);
+  }, { init: speechInit({ voices: VOICES, recognition: true, autoEnd: false }) }));
+
+test("U47 voices that load after the page appear in the list", () =>
+  scenario(async (page) => {
+    await openVoiceSettings(page);
+    await acknowledgeVoiceNotice(page);
+    const select = page.locator("section.voice select");
+    assert.equal(await select.locator("option").count(), 1, "seulement « Automatique »");
+    await page.getByText("disponible (0 voix)", { exact: false }).waitFor();
+    await page.evaluate((voices) => window.__speech.setVoices(voices), VOICES);
+    await select.locator('option[value="fr-denise"]').waitFor({ state: "attached" });
+    assert.equal(await select.locator("option").count(), 5);
+    await page.getByText("disponible (4 voix)", { exact: false }).waitFor();
+  }, { init: speechInit({ voices: [], recognition: true }) }));

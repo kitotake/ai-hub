@@ -73,6 +73,53 @@ export const MEMORY_ERRORS = [
   "invalid_text",
   "not_found",
 ] as const;
+export const PROCESSINGS = ["on_device", "cloud"] as const;
+export const VOICE_QUALITIES = ["standard", "enhanced"] as const;
+export const INPUT_MODES = ["push_to_talk", "hands_free"] as const;
+export const SPEECH_ORIGINS = ["reply_to_user", "notification", "unprompted"] as const;
+export const VOICE_ERRORS = [
+  "invalid_voice_id",
+  "rate_out_of_range",
+  "pitch_out_of_range",
+  "volume_out_of_range",
+] as const;
+export const VOICE_BLOCKS = [
+  "notice_not_acknowledged",
+  "call_in_progress",
+  "no_speech_output",
+  "no_speech_input",
+  "cloud_not_allowed",
+  "no_voice",
+] as const;
+export const CHOICE_BASES = ["saved", "automatic", "fallback"] as const;
+export const VOICE_USER_EVENTS = [
+  "start_voice",
+  "start_listening",
+  "stop_listening",
+  "interrupt",
+  "end_voice",
+] as const;
+export const VOICE_ASSISTANT_EVENTS = ["reply_ready"] as const;
+export const VOICE_SYSTEM_EVENTS = [
+  "transcript_ready",
+  "transcript_empty",
+  "speech_finished",
+  "silence_timeout",
+  "utterance_limit",
+  "idle_timeout",
+  "permission_denied",
+  "engine_failed",
+] as const;
+export const VOICE_STATES = ["off", "ready", "listening", "transcribing", "thinking", "speaking"] as const;
+export const VOICE_ACTIONS = [
+  "start_capture",
+  "finish_capture",
+  "abort_capture",
+  "send_transcript",
+  "speak",
+  "stop_speaking",
+  "end_session",
+] as const;
 
 /** Every enumeration, under the key it has in `vocabulary.json`. */
 export const VOCABULARY = {
@@ -93,6 +140,18 @@ export const VOCABULARY = {
   profile_error: PROFILE_ERRORS,
   memory_kind: MEMORY_KINDS,
   memory_error: MEMORY_ERRORS,
+  processing: PROCESSINGS,
+  voice_quality: VOICE_QUALITIES,
+  input_mode: INPUT_MODES,
+  speech_origin: SPEECH_ORIGINS,
+  voice_error: VOICE_ERRORS,
+  voice_block: VOICE_BLOCKS,
+  choice_basis: CHOICE_BASES,
+  voice_user_event: VOICE_USER_EVENTS,
+  voice_assistant_event: VOICE_ASSISTANT_EVENTS,
+  voice_system_event: VOICE_SYSTEM_EVENTS,
+  voice_state: VOICE_STATES,
+  voice_action: VOICE_ACTIONS,
 } as const;
 
 /** Limits shared with the core (`limits` in `vocabulary.json`), for input fields and counters. */
@@ -108,6 +167,19 @@ export const LIMITS = {
   availability_periods: 50,
   memory_items: 200,
   memory_text_chars: 300,
+  voice_rate_min_percent: 50,
+  voice_rate_max_percent: 200,
+  voice_pitch_min_percent: 50,
+  voice_pitch_max_percent: 150,
+  voice_volume_min_percent: 10,
+  voice_volume_max_percent: 100,
+  voice_id_chars: 200,
+  voice_notice_version: 1,
+  voice_silence_timeout_secs: 8,
+  voice_utterance_limit_secs: 60,
+  voice_idle_timeout_secs: 300,
+  speech_chunk_chars: 200,
+  speech_max_chars: 4000,
 } as const;
 
 export type Weekday = (typeof WEEKDAYS)[number];
@@ -123,6 +195,24 @@ export type ReplyLength = (typeof REPLY_LENGTHS)[number];
 export type ProfileError = (typeof PROFILE_ERRORS)[number];
 export type MemoryKind = (typeof MEMORY_KINDS)[number];
 export type MemoryError = (typeof MEMORY_ERRORS)[number];
+export type Processing = (typeof PROCESSINGS)[number];
+export type VoiceQuality = (typeof VOICE_QUALITIES)[number];
+export type InputMode = (typeof INPUT_MODES)[number];
+export type SpeechOrigin = (typeof SPEECH_ORIGINS)[number];
+export type VoiceError = (typeof VOICE_ERRORS)[number];
+export type VoiceBlock = (typeof VOICE_BLOCKS)[number];
+export type ChoiceBasis = (typeof CHOICE_BASES)[number];
+export type VoiceUserEvent = (typeof VOICE_USER_EVENTS)[number];
+export type VoiceAssistantEvent = (typeof VOICE_ASSISTANT_EVENTS)[number];
+export type VoiceSystemEvent = (typeof VOICE_SYSTEM_EVENTS)[number];
+export type VoiceState = (typeof VOICE_STATES)[number];
+export type VoiceAction = (typeof VOICE_ACTIONS)[number];
+
+/** A voice event as the backend names it: `<origin>.<name>`. */
+export type VoiceEventWire =
+  | `user.${VoiceUserEvent}`
+  | `assistant.${VoiceAssistantEvent}`
+  | `system.${VoiceSystemEvent}`;
 
 /** Call state as the backend reports it. `needs_override:<reason>`: the user must confirm explicitly. */
 export type CallStateWire =
@@ -207,6 +297,73 @@ export interface MemoryState {
 }
 
 /**
+ * Mirrors `VoiceSettings` in `ai-companion-core`. Percentages: 100 is normal. `acknowledged_notice` is the version
+ * of the information the user has read (`LIMITS.voice_notice_version` is the current one). Audio is never kept:
+ * there is no field for it.
+ */
+export interface VoiceSettings {
+  /** The platform's identifier for the chosen voice; `null`: pick automatically. */
+  voice_id: string | null;
+  rate_percent: number;
+  pitch_percent: number;
+  volume_percent: number;
+  input_mode: InputMode;
+  /** Read replies aloud in the written conversation (they always are in a voice conversation). */
+  read_replies_aloud: boolean;
+  /** Accepts that an online service processes the microphone audio or the text to read. */
+  allow_cloud: boolean;
+  acknowledged_notice: number;
+}
+
+/** The most prudent settings: automatic voice, normal speech, push to talk, nothing online, notice unread. */
+export const DEFAULT_VOICE_SETTINGS: VoiceSettings = {
+  voice_id: null,
+  rate_percent: 100,
+  pitch_percent: 100,
+  volume_percent: 100,
+  input_mode: "push_to_talk",
+  read_replies_aloud: false,
+  allow_cloud: false,
+  acknowledged_notice: 0,
+};
+
+/** One voice the platform can speak with. */
+export interface VoiceDescriptor {
+  /** Opaque, specific to this device. */
+  id: string;
+  name: string;
+  /** BCP 47 (`fr-FR`); `fr_FR` is accepted. */
+  language: string;
+  processing: Processing;
+  quality: VoiceQuality;
+}
+
+/** What the platform can do, announced to the core. */
+export interface VoiceCapabilities {
+  speech_output: boolean;
+  /** Where speech recognition runs; `null`: it cannot. */
+  speech_input: Processing | null;
+  voices: VoiceDescriptor[];
+}
+
+export interface VoiceChoice {
+  voice_id: string;
+  basis: ChoiceBasis;
+}
+
+/** What to read aloud, in order; `truncated`: the displayed reply is longer than what is read. */
+export interface Speakable {
+  chunks: string[];
+  truncated: boolean;
+}
+
+/** An accepted voice transition: the next state and what the platform must do, in order. */
+export interface VoiceStep {
+  next: VoiceState;
+  actions: VoiceAction[];
+}
+
+/**
  * Runtime key lists, exhaustive by construction: the compiler rejects a missing or extra key. The contract
  * test compares them with the fixtures, which catches a field added on the Rust side only.
  */
@@ -241,3 +398,28 @@ export const PROFILE_KEYS = keysOf<CompanionProfile>({
 export const MEMORY_ITEM_KEYS = keysOf<MemoryItem>({ id: true, kind: true, text: true, updated_at: true });
 export const MEMORY_SETTINGS_KEYS = keysOf<MemorySettings>({ enabled: true, allowed_kinds: true });
 export const MEMORY_STATE_KEYS = keysOf<MemoryState>({ settings: true, items: true });
+export const VOICE_SETTINGS_KEYS = keysOf<VoiceSettings>({
+  voice_id: true,
+  rate_percent: true,
+  pitch_percent: true,
+  volume_percent: true,
+  input_mode: true,
+  read_replies_aloud: true,
+  allow_cloud: true,
+  acknowledged_notice: true,
+});
+export const VOICE_DESCRIPTOR_KEYS = keysOf<VoiceDescriptor>({
+  id: true,
+  name: true,
+  language: true,
+  processing: true,
+  quality: true,
+});
+export const VOICE_CAPABILITIES_KEYS = keysOf<VoiceCapabilities>({
+  speech_output: true,
+  speech_input: true,
+  voices: true,
+});
+export const VOICE_CHOICE_KEYS = keysOf<VoiceChoice>({ voice_id: true, basis: true });
+export const SPEAKABLE_KEYS = keysOf<Speakable>({ chunks: true, truncated: true });
+export const VOICE_STEP_KEYS = keysOf<VoiceStep>({ next: true, actions: true });

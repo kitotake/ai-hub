@@ -7,6 +7,11 @@
 //! * [`profile`] — relation et personnalisation, relations romantiques **réservées aux adultes** ;
 //! * [`memory`] — mémoire consultable, modifiable, supprimable, désactivable ;
 //! * [`prompt`] — consignes système avec règles de sécurité impératives ;
+//! * [`voice`] — réglages et choix de la voix, conditions pour démarrer une conversation vocale, lecture à voix
+//!   haute jamais spontanée ;
+//! * [`voice_session`] — machine à états de la conversation vocale : **le micro ne s'ouvre que sur une action de
+//!   l'utilisateur**, et l'assistante ne parle jamais sans réponse attendue ;
+//! * [`speakable`] — prépare une réponse à lire à voix haute (sans mise en forme, liens ni emojis) ;
 //! * [`text`] et [`time`] — nettoyage de texte et dates sans fuseau, partagés avec le Kotlin.
 //!
 //! Le noyau n'a ni horloge, ni générateur d'identifiants, ni accès disque : la plateforme lui fournit
@@ -22,5 +27,8 @@ pub mod call;
 pub mod memory;
 pub mod profile;
 pub mod prompt;
+pub mod speakable;
 pub mod text;
 pub mod time;
+pub mod voice;
+pub mod voice_session;

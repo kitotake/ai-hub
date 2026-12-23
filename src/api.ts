@@ -1,9 +1,24 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { ProviderId } from "./providers";
-import type { CompanionProfile, MemoryItem, MemoryKind, MemoryState } from "./companion/contract";
+import type {
+  CompanionProfile,
+  InputMode,
+  MemoryItem,
+  MemoryKind,
+  MemoryState,
+  Speakable,
+  SpeechOrigin,
+  VoiceBlock,
+  VoiceCapabilities,
+  VoiceChoice,
+  VoiceEventWire,
+  VoiceSettings,
+  VoiceState,
+  VoiceStep,
+} from "./companion/contract";
 
-export interface CompanionData { profile: CompanionProfile | null; memory: MemoryState }
+export interface CompanionData { profile: CompanionProfile | null; memory: MemoryState; voice: VoiceSettings }
 
 /** Mirrors `Account` in src-tauri/src/main.rs. */
 export interface Account {
@@ -81,6 +96,16 @@ export const api = {
   updateCompanionMemory: (companionId: string, memoryId: string, text: string) => invoke<MemoryItem[]>("update_companion_memory", { companionId, memoryId, text }),
   deleteCompanionMemory: (companionId: string, memoryId: string) => invoke<MemoryItem[]>("delete_companion_memory", { companionId, memoryId }),
   clearCompanionMemory: (companionId: string) => invoke<MemoryItem[]>("clear_companion_memory", { companionId }),
+  saveCompanionVoice: (companionId: string, voice: VoiceSettings) => invoke<CompanionData>("save_companion_voice", { companionId, voice }),
+  /** `null`: a voice conversation can start; otherwise the first thing in its way. */
+  voiceReadiness: (settings: VoiceSettings, capabilities: VoiceCapabilities, language: string, callActive: boolean) => invoke<VoiceBlock | null>("companion_voice_readiness", { settings, capabilities, language, callActive }),
+  chooseVoice: (settings: VoiceSettings, capabilities: VoiceCapabilities, language: string) => invoke<VoiceChoice | null>("companion_choose_voice", { settings, capabilities, language }),
+  mayReadAloud: (settings: VoiceSettings, capabilities: VoiceCapabilities, language: string, origin: SpeechOrigin) => invoke<boolean>("companion_may_read_aloud", { settings, capabilities, language, origin }),
+  /** The core decides what follows an event; `null`: the event is ignored. The UI keeps the state and hands it back. */
+  voiceStep: (state: VoiceState, event: VoiceEventWire, mode: InputMode, mayStart: boolean) => invoke<VoiceStep | null>("companion_voice_step", { state, event, mode, mayStart }),
+  speakable: (text: string) => invoke<Speakable>("companion_speakable", { text }),
+  /** Rejects with `AI access is not configured yet.` until a provider is set up (see `src/companion/reply.ts`). */
+  companionReply: (companionId: string, transcript: string, voice: boolean) => invoke<string>("companion_reply", { companionId, transcript, voice }),
 };
 
 export const onPageState = (cb: (p: PageState) => void): Promise<UnlistenFn> =>

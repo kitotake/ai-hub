@@ -17,8 +17,10 @@ mod compat;
 mod logic;
 
 use companion::{
-    add_companion_memory, clear_companion_memory, delete_companion_memory, get_companion_state,
-    save_companion_profile, set_companion_memory_enabled, update_companion_memory,
+    add_companion_memory, clear_companion_memory, companion_choose_voice, companion_may_read_aloud,
+    companion_reply, companion_speakable, companion_voice_readiness, companion_voice_step,
+    delete_companion_memory, get_companion_state, save_companion_profile, save_companion_voice,
+    set_companion_memory_enabled, update_companion_memory,
 };
 
 use ai_hub_logic::{
@@ -1371,7 +1373,14 @@ fn main() {
             add_companion_memory,
             update_companion_memory,
             delete_companion_memory,
-            clear_companion_memory
+            clear_companion_memory,
+            save_companion_voice,
+            companion_voice_readiness,
+            companion_choose_voice,
+            companion_may_read_aloud,
+            companion_voice_step,
+            companion_speakable,
+            companion_reply
         ])
         .run(context);
 
