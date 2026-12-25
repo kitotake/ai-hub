@@ -12,6 +12,10 @@ const names = [
   "profiles.json",
   "conversation-cases.json",
   "openai-wire-cases.json",
+  "voice-settings.json",
+  "voice-selection.json",
+  "voice-transitions.json",
+  "speakable-cases.json",
 ];
 const fixtures = (list = names) => new Map(list.map((n) => [n, doc]));
 

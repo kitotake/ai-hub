@@ -10,12 +10,14 @@ import type {
   MemoryKind,
   MemoryState,
   Relationship,
+  VoiceSettings,
 } from "./contract";
 import type { Conversation, FailureKind } from "./conversation";
 
 export interface CompanionData {
   profile: CompanionProfile | null;
   memory: MemoryState;
+  voice: VoiceSettings;
 }
 
 export interface CompanionSummary {

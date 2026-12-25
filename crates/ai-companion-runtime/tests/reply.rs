@@ -71,6 +71,7 @@ fn req_for(companion: &str, text: &str) -> SendRequest {
         conversation_id: None,
         input: Input::New(text.into()),
         age: AgeStatus::Unknown,
+        voice: false,
     }
 }
 
@@ -339,6 +340,7 @@ async fn a_provider_failure_is_stored_and_retry_does_not_duplicate_the_message()
         conversation_id: Some(conversation.id.clone()),
         input: Input::Retry(conversation.messages[0].id.clone()),
         age: AgeStatus::Unknown,
+        voice: false,
     };
     let second = w.engine.send(retry.clone()).await.unwrap();
     assert_eq!(second.status, OutcomeStatus::Answered);
@@ -506,6 +508,7 @@ async fn the_context_sent_to_the_provider_is_bounded() {
         conversation_id: Some(conversation.id),
         input: Input::New("la suite".into()),
         age: AgeStatus::Unknown,
+        voice: false,
     };
     w.engine.send(request).await.unwrap();
     let sent = &w.factory.requests()[0].messages;
@@ -547,6 +550,7 @@ async fn a_message_left_pending_by_a_crash_can_be_retried_without_duplicating_it
         conversation_id: Some(conversation.id),
         input: Input::Retry(message_id),
         age: AgeStatus::Unknown,
+        voice: false,
     };
     let outcome = w.engine.send(retry).await.unwrap();
     assert_eq!(outcome.status, OutcomeStatus::Answered);

@@ -37,6 +37,10 @@ const CODES: Record<string, string> = {
   "profile:invalid_interest": "Un centre d'intérêt est vide ou trop long (40 caractères).",
   "profile:requires_adult": "Cette personnalité est réservée aux adultes, et l'âge n'est pas vérifié : elle reste fermée.",
   "profile:affection_too_high": "Ce niveau d'attachement est réservé aux adultes : choisissez un niveau plus bas.",
+  "voice:invalid_voice_id": "Cette voix n'est pas disponible : choisissez une voix de la liste.",
+  "voice:rate_out_of_range": "La vitesse de parole doit rester entre 50 et 200 %.",
+  "voice:pitch_out_of_range": "La hauteur doit rester entre 50 et 150 %.",
+  "voice:volume_out_of_range": "Le volume doit rester entre 10 et 100 %.",
   // mémoire
   "memory: disabled": "La mémoire est désactivée : activez-la pour ajouter un souvenir.",
   "memory: kind_not_allowed": "Cette catégorie de souvenirs n'est pas autorisée.",

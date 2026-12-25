@@ -10,7 +10,21 @@ import type {
   ProviderView,
   SendResult,
 } from "./api-types";
-import type { CompanionProfile, MemoryItem, MemoryKind, MemoryState } from "./contract";
+import type {
+  CompanionProfile,
+  InputMode,
+  MemoryItem,
+  MemoryKind,
+  MemoryState,
+  SpeechOrigin,
+  Speakable,
+  VoiceBlock,
+  VoiceCapabilities,
+  VoiceChoice,
+  VoiceSettings,
+  VoiceState,
+  VoiceStep,
+} from "./contract";
 import type { Conversation } from "./conversation";
 
 /**
@@ -26,6 +40,8 @@ export const companionApi = {
   state: (companionId: string) => invoke<CompanionData>("get_companion_state", { companionId }),
   saveProfile: (companionId: string, profile: CompanionProfile) =>
     invoke<CompanionData>("save_companion_profile", { companionId, profile }),
+  saveVoice: (companionId: string, voice: VoiceSettings) =>
+    invoke<CompanionData>("save_companion_voice", { companionId, voice }),
   // memory
   setMemoryEnabled: (companionId: string, enabled: boolean) =>
     invoke<MemoryState>("set_companion_memory_enabled", { companionId, enabled }),
@@ -62,6 +78,17 @@ export const companionApi = {
   retry: (requestId: string, companionId: string, conversationId: string, messageId: string) =>
     invoke<SendResult>("retry_companion_message", { requestId, companionId, conversationId, messageId }),
   cancel: (requestId: string) => invoke<string>("cancel_companion_reply", { requestId }),
+  voiceReadiness: (settings: VoiceSettings, capabilities: VoiceCapabilities, language: string, callActive: boolean) =>
+    invoke<VoiceBlock | null>("companion_voice_readiness", { settings, capabilities, language, callActive }),
+  chooseVoice: (settings: VoiceSettings, capabilities: VoiceCapabilities, language: string) =>
+    invoke<VoiceChoice | null>("companion_choose_voice", { settings, capabilities, language }),
+  mayReadAloud: (settings: VoiceSettings, capabilities: VoiceCapabilities, language: string, origin: SpeechOrigin) =>
+    invoke<boolean>("companion_may_read_aloud", { settings, capabilities, language, origin }),
+  voiceStep: (state: VoiceState, event: string, mode: InputMode, mayStart: boolean) =>
+    invoke<VoiceStep | null>("companion_voice_step", { state, event, mode, mayStart }),
+  speakable: (text: string) => invoke<Speakable>("companion_speakable", { text }),
+  companionReply: (companionId: string, transcript: string, voice: boolean) =>
+    invoke<string>("companion_reply", { companionId, transcript, voice }),
   // deletion
   previewDeletion: (companionId: string) => invoke<DeletionPreview>("preview_companion_deletion", { companionId }),
   deleteCompanion: (companionId: string, confirmName: string) =>

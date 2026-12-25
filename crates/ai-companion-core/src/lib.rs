@@ -9,6 +9,11 @@
 //! * [`prompt`] — consignes système avec règles de sécurité impératives ;
 //! * [`conversation`] — messages, état de livraison, sélection du contexte envoyé au fournisseur ;
 //! * [`wire_openai`] — format des échanges avec un fournisseur « compatible OpenAI » (sans réseau) ;
+//! * [`voice`] — réglages et choix de la voix, conditions pour démarrer une conversation vocale, lecture à voix
+//!   haute jamais spontanée ;
+//! * [`voice_session`] — machine à états de la conversation vocale : **le micro ne s'ouvre que sur une action de
+//!   l'utilisateur**, et l'assistante ne parle jamais sans réponse attendue ;
+//! * [`speakable`] — prépare une réponse à lire à voix haute (sans mise en forme, liens ni emojis) ;
 //! * [`text`] et [`time`] — nettoyage de texte et dates sans fuseau, partagés avec le Kotlin.
 //!
 //! Le noyau n'a ni horloge, ni générateur d'identifiants, ni accès disque : la plateforme lui fournit
@@ -25,6 +30,9 @@ pub mod conversation;
 pub mod memory;
 pub mod profile;
 pub mod prompt;
+pub mod speakable;
 pub mod text;
 pub mod time;
 pub mod wire_openai;
+pub mod voice;
+pub mod voice_session;

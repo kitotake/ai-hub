@@ -20,12 +20,14 @@ mod logic;
 
 use companion::{
     add_companion_memory, bind_companion_provider, cancel_companion_reply, clear_companion_memory,
+    companion_choose_voice, companion_may_read_aloud, companion_reply, companion_speakable,
+    companion_voice_readiness, companion_voice_step,
     clear_conversation_history, clear_provider_key, create_companion, create_conversation,
     delete_all_companion_data, delete_companion, delete_companion_memory, delete_conversation,
     delete_provider, get_companion_state, get_conversation, grant_provider_consent,
     list_companions, list_conversations, list_providers, open_companion_window,
     preview_companion_deletion, retry_companion_message, revoke_provider_consent,
-    save_companion_profile, save_provider, send_companion_message, set_active_companion,
+    save_companion_profile, save_companion_voice, save_provider, send_companion_message, set_active_companion,
     set_companion_memory_enabled, set_companion_memory_kind_allowed, set_provider_key,
     test_provider_connection, update_companion_memory,
 };
@@ -1383,6 +1385,7 @@ fn main() {
             set_active_companion,
             get_companion_state,
             save_companion_profile,
+            save_companion_voice,
             set_companion_memory_enabled,
             set_companion_memory_kind_allowed,
             add_companion_memory,
@@ -1406,6 +1409,12 @@ fn main() {
             send_companion_message,
             retry_companion_message,
             cancel_companion_reply,
+            companion_voice_readiness,
+            companion_choose_voice,
+            companion_may_read_aloud,
+            companion_voice_step,
+            companion_speakable,
+            companion_reply,
             preview_companion_deletion,
             delete_companion,
             delete_all_companion_data

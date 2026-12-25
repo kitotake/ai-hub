@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { companionApi } from "./api";
 import type { CompanionOverview, CompanionSummary, DeletionReport, ProviderView } from "./api-types";
 import { Avatar } from "./components/Avatar";
@@ -11,17 +11,22 @@ import { ProfileView } from "./components/ProfileView";
 import { ProviderSettings } from "./components/ProviderSettings";
 import { Rail } from "./components/Rail";
 import { ReportDialog } from "./components/ReportDialog";
+import { VoiceConversation } from "../components/VoiceConversation";
+import { VoiceSettingsSection } from "../components/VoiceSettings";
+import { DEFAULT_VOICE_SETTINGS, type VoiceSettings } from "./contract";
 import { explain, explainWarning } from "./errors";
 import { useChat } from "./hooks/useChat";
 import { useCompanions } from "./hooks/useCompanions";
 import { RELATIONSHIP_LABEL, displayName } from "./labels";
 
-type Tab = "chat" | "profile" | "memory" | "provider" | "data";
+type Tab = "chat" | "profile" | "memory" | "provider" | "voice" | "voice-chat" | "data";
 const TABS: Array<{ id: Tab; label: string }> = [
   { id: "chat", label: "Discussion" },
   { id: "profile", label: "Profil" },
   { id: "memory", label: "Mémoire" },
   { id: "provider", label: "Fournisseur IA" },
+  { id: "voice", label: "Voix" },
+  { id: "voice-chat", label: "Conversation vocale" },
   { id: "data", label: "Données" },
 ];
 
@@ -110,7 +115,45 @@ interface WorkspaceProps {
 function Workspace({ companion, overview, providers, refresh, onActivate, onNew, onDeleted }: WorkspaceProps) {
   const chat = useChat(companion.id);
   const [tab, setTab] = useState<Tab>("chat");
+  const [voice, setVoice] = useState<VoiceSettings>(DEFAULT_VOICE_SETTINGS);
+  const [voiceReady, setVoiceReady] = useState(false);
+  const [voiceBusy, setVoiceBusy] = useState(false);
+  const [voiceError, setVoiceError] = useState<string | null>(null);
+  const [voiceSaved, setVoiceSaved] = useState(false);
   const provider = providers.find((p) => p.id === companion.provider_id) ?? null;
+
+  useEffect(() => {
+    let alive = true;
+    companionApi.state(companion.id)
+      .then((data) => {
+        if (!alive) return;
+        setVoice(data.voice ?? DEFAULT_VOICE_SETTINGS);
+        setVoiceReady(true);
+      })
+      .catch((error) => {
+        if (!alive) return;
+        setVoiceError(explain(error));
+        setVoiceReady(true);
+      });
+    return () => { alive = false; };
+  }, [companion.id]);
+
+  const saveVoice = async (next: VoiceSettings): Promise<boolean> => {
+    setVoiceBusy(true);
+    setVoiceError(null);
+    setVoiceSaved(false);
+    try {
+      const saved = await companionApi.saveVoice(companion.id, next);
+      setVoice(saved.voice);
+      setVoiceSaved(true);
+      return true;
+    } catch (error) {
+      setVoiceError(explain(error));
+      return false;
+    } finally {
+      setVoiceBusy(false);
+    }
+  };
 
   const grantConsent = async (providerId: string) => {
     try {
@@ -144,10 +187,32 @@ function Workspace({ companion, overview, providers, refresh, onActivate, onNew,
           ))}
         </div>
         <div className="cp-pane" role="tabpanel" id={`cp-pane-${tab}`} aria-labelledby={`cp-tab-${tab}`}>
-          {tab === "chat" && <ChatView companion={companion} provider={provider} chat={chat} onOpenProvider={() => setTab("provider")} onGrantConsent={grantConsent} />}
+          {tab === "chat" && <ChatView companion={companion} provider={provider} chat={chat} voice={voice} onOpenProvider={() => setTab("provider")} onGrantConsent={grantConsent} />}
           {tab === "profile" && <ProfileView companion={companion} overview={overview} onSaved={refresh} />}
           {tab === "memory" && <MemoryView companionId={companion.id} name={companion.name} />}
           {tab === "provider" && <ProviderSettings companion={companion} providers={providers} overview={overview} onChanged={refresh} />}
+          {tab === "voice" && (
+            <section className="cp-voice-pane">
+              {voiceError && <p className="cp-banner bad" role="alert">{voiceError}</p>}
+              {voiceSaved && <p className="cp-banner ok" role="status">Voix enregistrée sur cet appareil.</p>}
+              {voiceReady ? (
+                <VoiceSettingsSection name={companion.name ?? ""} saved={voice} busy={voiceBusy} onSave={saveVoice} />
+              ) : <p className="cp-muted">Chargement des réglages de voix…</p>}
+            </section>
+          )}
+          {tab === "voice-chat" && (
+            <section className="cp-voice-pane">
+              {voiceError && <p className="cp-banner bad" role="alert">{voiceError}</p>}
+              {voiceReady ? (
+                <VoiceConversation
+                  companionId={companion.id}
+                  name={companion.name ?? ""}
+                  settings={voice}
+                  onOpenSettings={() => setTab("voice")}
+                />
+              ) : <p className="cp-muted">Chargement des réglages de voix…</p>}
+            </section>
+          )}
           {tab === "data" && (
             <DataView
               companion={companion}

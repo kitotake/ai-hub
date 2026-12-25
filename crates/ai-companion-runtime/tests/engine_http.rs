@@ -66,6 +66,7 @@ fn req(w: &World, text: &str) -> SendRequest {
         conversation_id: None,
         input: Input::New(text.into()),
         age: AgeStatus::Unknown,
+        voice: false,
     }
 }
 

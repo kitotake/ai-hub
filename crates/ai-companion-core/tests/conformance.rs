@@ -16,8 +16,17 @@ use ai_companion_core::profile::{
     self, AffectionLevel, AgeStatus, CompanionProfile, ProfileError, Relationship, ReplyLength,
     SpeakingStyle, Trait,
 };
+use ai_companion_core::speakable::{speakable, MAX_CHUNK_CHARS, MAX_SPOKEN_CHARS};
 use ai_companion_core::text::clean_text;
 use ai_companion_core::time::{LocalMoment, Weekday};
+use ai_companion_core::voice::{
+    self, choose_voice, may_read_aloud, readiness, ChoiceBasis, InputMode, Processing,
+    SpeechOrigin, VoiceBlock, VoiceCapabilities, VoiceError, VoiceQuality, VoiceSettings,
+};
+use ai_companion_core::voice_session::{
+    self, step as voice_step, VoiceAction, VoiceAssistantEvent, VoiceEvent, VoiceState,
+    VoiceSystemEvent, VoiceUserEvent,
+};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -78,6 +87,18 @@ fn vocabulary_matches_the_rust_enums() {
         "profile_error" => ProfileError,
         "memory_kind" => MemoryKind,
         "memory_error" => MemoryError,
+        "processing" => Processing,
+        "voice_quality" => VoiceQuality,
+        "input_mode" => InputMode,
+        "speech_origin" => SpeechOrigin,
+        "voice_error" => VoiceError,
+        "voice_block" => VoiceBlock,
+        "choice_basis" => ChoiceBasis,
+        "voice_user_event" => VoiceUserEvent,
+        "voice_assistant_event" => VoiceAssistantEvent,
+        "voice_system_event" => VoiceSystemEvent,
+        "voice_state" => VoiceState,
+        "voice_action" => VoiceAction,
     }
 
     let present: BTreeSet<&str> = vocabulary
@@ -107,6 +128,46 @@ fn shared_limits_match_the_constants() {
         ("availability_periods", Availability::MAX_PERIODS),
         ("memory_items", MemoryStore::MAX_ITEMS),
         ("memory_text_chars", MemoryStore::MAX_TEXT_CHARS),
+        (
+            "voice_rate_min_percent",
+            usize::from(voice::MIN_RATE_PERCENT),
+        ),
+        (
+            "voice_rate_max_percent",
+            usize::from(voice::MAX_RATE_PERCENT),
+        ),
+        (
+            "voice_pitch_min_percent",
+            usize::from(voice::MIN_PITCH_PERCENT),
+        ),
+        (
+            "voice_pitch_max_percent",
+            usize::from(voice::MAX_PITCH_PERCENT),
+        ),
+        (
+            "voice_volume_min_percent",
+            usize::from(voice::MIN_VOLUME_PERCENT),
+        ),
+        (
+            "voice_volume_max_percent",
+            usize::from(voice::MAX_VOLUME_PERCENT),
+        ),
+        ("voice_id_chars", voice::MAX_VOICE_ID_CHARS),
+        ("voice_notice_version", usize::from(voice::NOTICE_VERSION)),
+        (
+            "voice_silence_timeout_secs",
+            voice_session::SILENCE_TIMEOUT_SECS as usize,
+        ),
+        (
+            "voice_utterance_limit_secs",
+            voice_session::UTTERANCE_LIMIT_SECS as usize,
+        ),
+        (
+            "voice_idle_timeout_secs",
+            voice_session::IDLE_TIMEOUT_SECS as usize,
+        ),
+        ("speech_chunk_chars", MAX_CHUNK_CHARS),
+        ("speech_max_chars", MAX_SPOKEN_CHARS),
     ]);
     let present: BTreeSet<&str> = limits
         .as_object()
@@ -299,6 +360,214 @@ fn memory_states_survive_a_read_validate_write_cycle() {
         assert_eq!(
             &serde_json::to_value(store.to_state()).unwrap(),
             value,
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn voice_settings_cases() {
+    let doc = fixture("voice-settings.json");
+    let cases = list(&doc, "cases");
+    assert!(cases.len() >= 35);
+    for case in cases {
+        let name = text(case, "name");
+        let expect = &case["expect"];
+
+        let outcome: Result<Value, String> =
+            match serde_json::from_value::<VoiceSettings>(case["input"].clone()) {
+                Err(_) => Err("decode".to_owned()),
+                Ok(settings) => match settings.normalize() {
+                    Ok(normalized) => Ok(serde_json::to_value(&normalized).unwrap()),
+                    Err(error) => Err(error.wire().to_owned()),
+                },
+            };
+        match (outcome, expect.get("ok"), expect.get("error")) {
+            (Ok(actual), Some(wanted), None) => assert_eq!(&actual, wanted, "{name}"),
+            (Err(actual), None, Some(wanted)) => {
+                assert_eq!(actual, wanted.as_str().unwrap(), "{name}");
+            }
+            (outcome, _, _) => panic!("{name} : résultat inattendu {outcome:?}"),
+        }
+    }
+}
+
+#[test]
+fn voice_selection_readiness_and_reading_aloud() {
+    let doc = fixture("voice-selection.json");
+
+    let settings: BTreeMap<String, VoiceSettings> = doc["settings"]
+        .as_object()
+        .expect("objet")
+        .iter()
+        .map(|(name, value)| {
+            let parsed: VoiceSettings =
+                serde_json::from_value(value.clone()).unwrap_or_else(|e| panic!("{name} : {e}"));
+            assert_eq!(parsed.clone().normalize(), Ok(parsed.clone()), "{name}");
+            (name.clone(), parsed)
+        })
+        .collect();
+    let capabilities: BTreeMap<String, VoiceCapabilities> = doc["capabilities"]
+        .as_object()
+        .expect("objet")
+        .iter()
+        .map(|(name, value)| {
+            let parsed: VoiceCapabilities =
+                serde_json::from_value(value.clone()).unwrap_or_else(|e| panic!("{name} : {e}"));
+            assert_eq!(
+                &serde_json::to_value(&parsed).unwrap(),
+                value,
+                "{name} : la relecture écrite diffère du fichier"
+            );
+            (name.clone(), parsed)
+        })
+        .collect();
+
+    let mut used_settings = BTreeSet::new();
+    let mut used_capabilities = BTreeSet::new();
+    let mut context = |case: &Value| {
+        used_settings.insert(text(case, "settings").to_owned());
+        used_capabilities.insert(text(case, "capabilities").to_owned());
+        (
+            settings[text(case, "settings")].clone(),
+            &capabilities[text(case, "capabilities")],
+            text(case, "language").to_owned(),
+        )
+    };
+
+    let choose = list(&doc, "choose");
+    assert!(choose.len() >= 15);
+    for case in choose {
+        let name = text(case, "name");
+        let (settings, caps, language) = context(case);
+        let actual = choose_voice(&settings, caps, &language)
+            .map(|choice| serde_json::to_value(&choice).unwrap())
+            .unwrap_or(Value::Null);
+        assert_eq!(actual, case["expect"], "{name}");
+    }
+
+    let readiness_cases = list(&doc, "readiness");
+    assert!(readiness_cases.len() >= 12);
+    for case in readiness_cases {
+        let name = text(case, "name");
+        let (settings, caps, language) = context(case);
+        let call_active = case["call_active"].as_bool().expect("booléen");
+        let actual = match readiness(&settings, caps, &language, call_active) {
+            Ok(()) => Value::Null,
+            Err(block) => Value::String(block.wire().to_owned()),
+        };
+        assert_eq!(actual, case["expect"], "{name}");
+    }
+
+    let read_aloud = list(&doc, "read_aloud");
+    assert!(read_aloud.len() >= 6);
+    for case in read_aloud {
+        let name = text(case, "name");
+        let (settings, caps, language) = context(case);
+        let origin = SpeechOrigin::from_wire(text(case, "origin")).expect("origine connue");
+        assert_eq!(
+            may_read_aloud(&settings, caps, &language, origin),
+            case["expect"].as_bool().expect("booléen"),
+            "{name}"
+        );
+    }
+
+    // Pas de réglage ni de catalogue orphelin dans le fichier.
+    assert_eq!(
+        used_settings,
+        settings.keys().cloned().collect::<BTreeSet<_>>()
+    );
+    assert_eq!(
+        used_capabilities,
+        capabilities.keys().cloned().collect::<BTreeSet<_>>()
+    );
+}
+
+#[test]
+fn voice_transitions_table() {
+    let doc = fixture("voice-transitions.json");
+    let modes = [InputMode::PushToTalk, InputMode::HandsFree];
+    let mut covered: BTreeSet<(String, String, String, bool)> = BTreeSet::new();
+
+    for row in list(&doc, "rows") {
+        let state = VoiceState::from_wire(text(row, "state")).expect("état connu");
+        let event = VoiceEvent::from_wire(text(row, "event")).expect("événement connu");
+        let row_modes = match text(row, "mode") {
+            "any" => modes.to_vec(),
+            other => vec![InputMode::from_wire(other).expect("mode connu")],
+        };
+        let permissions = match &row["may_start"] {
+            Value::String(any) if any == "any" => vec![true, false],
+            Value::Bool(value) => vec![*value],
+            other => panic!("may_start inattendu : {other}"),
+        };
+        for mode in &row_modes {
+            for may_start in &permissions {
+                let key = (
+                    state.wire().to_owned(),
+                    event.wire(),
+                    mode.wire().to_owned(),
+                    *may_start,
+                );
+                assert!(covered.insert(key.clone()), "ligne en double : {key:?}");
+
+                let result = voice_step(state, event, *mode, *may_start);
+                match text(row, "outcome") {
+                    "ignored" => assert_eq!(result, None, "{key:?}"),
+                    "moved" => {
+                        let moved = result.unwrap_or_else(|| panic!("{key:?} devrait bouger"));
+                        assert_eq!(moved.next.wire(), text(row, "next"), "{key:?}");
+                        let expected: Vec<&str> = list(row, "actions")
+                            .iter()
+                            .map(|a| a.as_str().expect("texte"))
+                            .collect();
+                        assert_eq!(moved.action_names(), expected, "{key:?}");
+                        for name in &expected {
+                            assert!(VoiceAction::from_wire(name).is_some(), "{name}");
+                        }
+                    }
+                    other => panic!("outcome inconnu : {other}"),
+                }
+            }
+        }
+    }
+
+    // Le tableau est complet : aucune combinaison n'est laissée au hasard.
+    let mut everything = BTreeSet::new();
+    for state in VoiceState::ALL {
+        for event in VoiceEvent::all() {
+            for mode in modes {
+                for may_start in [true, false] {
+                    everything.insert((
+                        state.wire().to_owned(),
+                        event.wire(),
+                        mode.wire().to_owned(),
+                        may_start,
+                    ));
+                }
+            }
+        }
+    }
+    assert_eq!(covered, everything);
+    assert_eq!(covered.len(), 6 * 14 * 2 * 2);
+}
+
+#[test]
+fn speakable_cases() {
+    let doc = fixture("speakable-cases.json");
+    let cases = list(&doc, "cases");
+    assert!(cases.len() >= 50);
+    for case in cases {
+        let name = text(case, "name");
+        let spoken = speakable(text(case, "input"));
+        let expected: Vec<&str> = list(case, "chunks")
+            .iter()
+            .map(|chunk| chunk.as_str().expect("texte"))
+            .collect();
+        assert_eq!(spoken.chunks, expected, "{name}");
+        assert_eq!(
+            spoken.truncated,
+            case["truncated"].as_bool().expect("booléen"),
             "{name}"
         );
     }

@@ -2,6 +2,8 @@
 // commands (src-tauri/src/companion.rs and the store/runtime crates); the Rust tests are the reference.
 // Never imported by the production bundles: the build aliases `@tauri-apps/api/core` to the mock only in tests.
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import voiceTransitions from "../../contract/companion/voice-transitions.json";
+import { DEFAULT_VOICE_SETTINGS, type VoiceSettings } from "../../src/companion/contract";
 
 const w = window as any;
 const ALL_KINDS = ["name", "preference", "interest", "habit", "topic", "goal", "relational_preference"];
@@ -16,7 +18,7 @@ type Script =
   | { kind: "hang" };
 
 interface Memory { settings: { enabled: boolean; allowed_kinds: string[] }; items: Array<{ id: string; kind: string; text: string; updated_at: number }> }
-interface Companion { id: string; profile: any | null; memory: Memory }
+interface Companion { id: string; profile: any | null; memory: Memory; voice: VoiceSettings }
 interface Provider { id: string; label: string; kind: string; base_url: string; model: string; consent: { host: string; at: number } | null }
 interface Inflight { companionId: string; conversationId: string; messageId: string; cancel: () => void }
 
@@ -38,6 +40,12 @@ const knobs = {
   secretStore: true,
   testResult: null as any,
   lastSystemMemory: [] as string[],
+};
+type TransitionRow = { state: string; event: string; mode: string; may_start: boolean | string; outcome: string; next?: string; actions?: string[] };
+export const voiceScript = {
+  readiness: null as string | null,
+  choice: undefined as unknown,
+  reply: (_: Record<string, any>): unknown => { throw "no_provider"; },
 };
 
 const emptyMemory = (): Memory => ({ settings: { enabled: false, allowed_kinds: [...ALL_KINDS] }, items: [] });
@@ -182,16 +190,33 @@ export const companionCommands: Record<string, (a: any) => any> = {
   create_companion: (a) => {
     const profile = a.profile ? normalizeProfile(a.profile) : null;
     if (db.order.length >= 10) throw "limit: companions";
-    const id = uuid();
-    db.companions.set(id, { id, profile, memory: emptyMemory() });
+    const id = a.id ?? uuid();
+    db.companions.set(id, { id, profile, memory: emptyMemory(), voice: clone(DEFAULT_VOICE_SETTINGS) });
     db.order.push(id);
     if (!db.active) db.active = id;
     if (db.providers.length === 1) db.bindings.set(id, db.providers[0].id);
     return id;
   },
   set_active_companion: (a) => { companion(a.companionId); db.active = a.companionId; },
-  get_companion_state: (a) => { const c = companion(a.companionId); return clone({ profile: c.profile, memory: c.memory }); },
-  save_companion_profile: (a) => { const c = companion(a.companionId); c.profile = normalizeProfile(a.profile); return clone({ profile: c.profile, memory: c.memory }); },
+  get_companion_state: (a) => { const c = companion(a.companionId); return clone({ profile: c.profile, memory: c.memory, voice: c.voice }); },
+  save_companion_profile: (a) => { const c = companion(a.companionId); c.profile = normalizeProfile(a.profile); return clone({ profile: c.profile, memory: c.memory, voice: c.voice }); },
+  save_companion_voice: (a) => { const c = companion(a.companionId); c.voice = clone(a.voice); return clone({ profile: c.profile, memory: c.memory, voice: c.voice }); },
+  companion_voice_readiness: () => voiceScript.readiness,
+  companion_choose_voice: (a) => {
+    if (voiceScript.choice !== undefined) return voiceScript.choice;
+    const voices = a.capabilities.voices as Array<{ id: string }>;
+    const saved = voices.find((v) => v.id === a.settings.voice_id);
+    return saved ? { voice_id: saved.id, basis: "saved" } : voices[0] ? { voice_id: voices[0].id, basis: "automatic" } : null;
+  },
+  companion_may_read_aloud: (a) => a.origin === "reply_to_user" && a.settings.read_replies_aloud === true,
+  companion_voice_step: (a) => {
+    const rows = (voiceTransitions as { rows: TransitionRow[] }).rows;
+    const row = rows.find((r) => r.state === a.state && r.event === a.event && (r.mode === "any" || r.mode === a.mode) && (r.may_start === "any" || r.may_start === a.mayStart));
+    if (!row) throw `Unknown voice event: ${a.event}`;
+    return row.outcome === "moved" ? { next: row.next, actions: row.actions } : null;
+  },
+  companion_speakable: (a) => ({ chunks: String(a.text).split(/\n+/).map((line) => line.replace(/[*_`#>]/g, "").trim()).filter(Boolean), truncated: false }),
+  companion_reply: (a) => voiceScript.reply(a),
   set_companion_memory_enabled: (a) => mem(a.companionId, (m) => { m.settings.enabled = a.enabled; }),
   set_companion_memory_kind_allowed: (a) => mem(a.companionId, (m) => {
     const set = new Set(m.settings.allowed_kinds);
@@ -365,16 +390,17 @@ export const companionCommands: Record<string, (a: any) => any> = {
 w.__companionMock = {
   db,
   knobs,
+  voice: voiceScript,
   script: (s: Script) => knobs.scripts.push(s),
   setSecretStore: (v: boolean) => { knobs.secretStore = v; },
   setTestResult: (r: unknown) => { knobs.testResult = r; },
   setNotices: (n: string[]) => { db.notices = n; },
   /** Companion + provider (+ key and consent) ready to chat, for tests that are not about the setup. */
-  seedReady: (name = "Luna") => {
-    const id = companionCommands.create_companion({ profile: { name, backstory: null, relationship: "friend", traits: ["calm"], affection: "low", style: "warm", nicknames: [], interests: [], conversation: { reply_length: "medium", use_emoji: false } } });
+  seedReady: (name = "Luna", id?: string) => {
+    const companionId = companionCommands.create_companion({ id, profile: { name, backstory: null, relationship: "friend", traits: ["calm"], affection: "low", style: "warm", nicknames: [], interests: [], conversation: { reply_length: "medium", use_emoji: false } } });
     const p = companionCommands.save_provider({ input: { id: null, label: "Ollama", base_url: "http://localhost:11434/v1", model: "llama3.2" } });
     companionCommands.grant_provider_consent({ providerId: p.id });
-    return { companionId: id, providerId: p.id };
+    return { companionId, providerId: p.id };
   },
 };
 
@@ -384,7 +410,7 @@ if (seed) {
   if (seed.secretStore === false) knobs.secretStore = false;
   if (seed.notices) db.notices = seed.notices;
   if (seed.ready) {
-    const { companionId } = w.__companionMock.seedReady(seed.ready);
+    const { companionId } = w.__companionMock.seedReady(seed.ready, seed.id);
     if (seed.stalePending) {
       const conv = companionCommands.create_conversation({ companionId });
       const stored = convOf(companionId, conv.id);

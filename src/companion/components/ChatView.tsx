@@ -1,4 +1,9 @@
+import { useEffect, useRef } from "react";
+import { companionApi } from "../api";
 import type { CompanionSummary, ProviderView } from "../api-types";
+import type { VoiceSettings } from "../contract";
+import { CONVERSATION_LANGUAGE, speak } from "../speech";
+import { useSpeechCapabilities } from "../useVoice";
 import type { Chat } from "../hooks/useChat";
 import { hostOf } from "../labels";
 import { Composer } from "./Composer";
@@ -8,11 +13,51 @@ interface Props {
   companion: CompanionSummary;
   provider: ProviderView | null;
   chat: Chat;
+  voice: VoiceSettings;
   onOpenProvider: () => void;
   onGrantConsent: (providerId: string) => Promise<void>;
 }
 
-export function ChatView({ companion, provider, chat, onOpenProvider, onGrantConsent }: Props) {
+export function ChatView({ companion, provider, chat, voice, onOpenProvider, onGrantConsent }: Props) {
+  const capabilities = useSpeechCapabilities();
+  const lastReadId = useRef<string | null>(null);
+  const replyRequested = useRef(false);
+  const speechJob = useRef<ReturnType<typeof speak> | null>(null);
+  const latestReply = [...(chat.conversation?.messages ?? [])]
+    .reverse()
+    .find((message) => message.role === "companion" && message.status === "answered");
+  const latestReplyId = latestReply?.id;
+  const latestReplyText = latestReply?.text;
+
+  useEffect(() => {
+    if (chat.waiting) {
+      replyRequested.current = true;
+      return;
+    }
+    if (!latestReplyId || latestReplyText === undefined || lastReadId.current === latestReplyId) return;
+    const shouldRead = replyRequested.current;
+    lastReadId.current = latestReplyId;
+    replyRequested.current = false;
+    if (!shouldRead) return;
+
+    void Promise.all([
+      companionApi.mayReadAloud(voice, capabilities, CONVERSATION_LANGUAGE, "reply_to_user"),
+      companionApi.chooseVoice(voice, capabilities, CONVERSATION_LANGUAGE),
+      companionApi.speakable(latestReplyText),
+    ]).then(([allowed, choice, prepared]) => {
+      if (!allowed || prepared.chunks.length === 0) return;
+      speechJob.current?.cancel();
+      speechJob.current = speak(prepared.chunks, {
+        voiceId: choice?.voice_id ?? null,
+        language: CONVERSATION_LANGUAGE,
+        ratePercent: voice.rate_percent,
+        pitchPercent: voice.pitch_percent,
+        volumePercent: voice.volume_percent,
+      });
+    }).catch(() => undefined);
+  }, [capabilities, chat.waiting, latestReplyId, latestReplyText, voice]);
+
+  useEffect(() => () => speechJob.current?.cancel(), []);
   const ready = !!provider && provider.consent_valid && !!companion.name;
   const noProfile = !companion.name;
 

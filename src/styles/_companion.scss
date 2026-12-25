@@ -272,6 +272,8 @@ $msg: 14.5px;
 
 .cp-tabs {
   display: flex;
+  overflow-x: auto;
+  white-space: nowrap;
   gap: 2px;
   padding: 0 22px;
   border-bottom: 1px solid $line;
@@ -941,5 +943,97 @@ $msg: 14.5px;
   .cp-personalities,
   .cp-row {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+// Voice settings and conversation live inside the isolated Companion window.
+.cp-voice-pane {
+  max-width: 760px;
+  margin: 0 auto;
+
+  .voice,
+  .voice-panel {
+    display: grid;
+    gap: 14px;
+    padding: 18px;
+    color: $text;
+    background: $surface;
+    border: 1px solid $line;
+    border-radius: $radius;
+  }
+
+  .voice h2,
+  .voice-panel h3 {
+    margin: 0;
+    font-size: 19px;
+  }
+
+  .voice label:not(.voice-choice),
+  .voice-slider-head {
+    display: grid;
+    gap: 7px;
+  }
+
+  .voice-slider-head {
+    grid-template-columns: 1fr auto;
+    align-items: center;
+  }
+
+  .voice .hint,
+  .voice-message {
+    margin: 0;
+    color: $muted;
+    line-height: 1.5;
+  }
+
+  .voice-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .voice-notice {
+    padding: 14px;
+    background: $bg;
+    border: 1px solid $line;
+    border-radius: $radius-sm;
+  }
+
+  .voice-notice h3 {
+    margin-top: 0;
+  }
+
+  .voice-modes {
+    display: grid;
+    gap: 10px;
+    border: 1px solid $line;
+    border-radius: $radius-sm;
+  }
+
+  .voice-choice {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    padding: 8px 0;
+  }
+
+  .voice-choice small {
+    display: block;
+    margin-top: 3px;
+    color: $muted;
+  }
+
+  .voice-status,
+  .voice-mic,
+  .voice-line {
+    margin: 0;
+    padding: 10px 12px;
+    background: $bg;
+    border-radius: $radius-sm;
+  }
+
+  .voice-line b {
+    display: block;
+    margin-bottom: 4px;
   }
 }

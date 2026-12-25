@@ -23,7 +23,7 @@ use ai_companion_core::{
     },
     memory::MemoryStore,
     profile::AgeStatus,
-    prompt::build_system_prompt,
+    prompt::{build_system_prompt, build_voice_system_prompt},
     text::char_count,
     wire_openai::build_chat_request,
 };
@@ -65,6 +65,8 @@ pub struct SendRequest {
     pub input: Input,
     /// Âge connu de l'utilisateur (jamais déclaré par l'interface) : protège les profils réservés aux adultes.
     pub age: AgeStatus,
+    /// Utilise des consignes adaptées à la conversation vocale.
+    pub voice: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -386,7 +388,11 @@ impl<F: ProviderFactory> ReplyEngine<F> {
             MemoryStore::from_state(snapshot.data.memory.clone()),
         ) {
             (Some(profile), Ok(memory)) => {
-                build_system_prompt(profile, request.age, &memory.usable())
+                if request.voice {
+                    build_voice_system_prompt(profile, request.age, &memory.usable())
+                } else {
+                    build_system_prompt(profile, request.age, &memory.usable())
+                }
                     .map_err(|_| ProviderError::new(FailureKind::InvalidConfig))
             }
             _ => Err(ProviderError::new(FailureKind::InvalidConfig)),

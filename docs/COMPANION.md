@@ -256,3 +256,15 @@ de 2000 à 2999.
 **Ajouter une valeur ou un cas** : modifier le fichier de contrat, puis chaque langage ; le test du langage oublié
 échoue. **Changer un comportement** : même chose. Ne jamais ajuster un fichier pour faire passer un test sans
 comprendre lequel des deux a raison.
+
+## Voix (phase 4)
+
+Les réglages vocaux et la conversation vocale sont intégrés à la fenêtre Companion, avec les onglets Profil,
+Mémoire, Fournisseur IA et Données. Les réglages sont conservés avec le compagnon et les anciens fichiers utilisent
+des valeurs prudentes par défaut. Une transcription vocale passe par le même moteur de réponse et le même historique
+que la discussion écrite ; le moteur reçoit un prompt adapté à l'oral.
+
+Le micro ne s'ouvre qu'après une action explicite. L'accord aux traitements en ligne reste désactivé par défaut,
+l'information sur la voix doit être reconnue avant de démarrer et les transitions sont décidées par le noyau commun.
+Le navigateur peut envoyer l'audio au service de reconnaissance qu'il fournit ; l'interface l'annonce comme un
+traitement en ligne et respecte le réglage de consentement.

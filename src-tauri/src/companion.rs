@@ -17,7 +17,10 @@ use ai_companion_core::{
     conversation::{Conversation, Message, MessageStatus, Role},
     memory::{MemoryError, MemoryItem, MemoryKind, MemoryState, MemoryStore},
     profile::{AffectionLevel, AgeStatus, CompanionProfile, Relationship},
+    speakable::{speakable, Speakable},
     text::clean_text,
+    voice::{choose_voice, may_read_aloud, readiness, InputMode, SpeechOrigin, VoiceBlock, VoiceCapabilities, VoiceChoice, VoiceSettings},
+    voice_session::{step as voice_step, Transition, VoiceEvent, VoiceState},
     wire_openai::build_chat_request,
 };
 use ai_companion_runtime::{
@@ -31,6 +34,7 @@ use ai_companion_store::{
 };
 use serde::{Deserialize, Serialize};
 use std::{
+    collections::HashMap,
     path::PathBuf,
     sync::{Arc, Mutex},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
@@ -60,6 +64,8 @@ pub struct CompanionRuntime {
     engine: Arc<ReplyEngine<OpenAiFactory>>,
     /// Codes d'avertissement de la reprise au démarrage (clé non effacée, suppression incomplète…).
     notices: Mutex<Vec<String>>,
+    /// Conversation vocale ouverte par compagnon, gardée en mémoire seulement pour reprendre le contexte oral.
+    voice_conversations: Mutex<HashMap<String, String>>,
 }
 
 pub type CompanionState<'a> = State<'a, CompanionRuntime>;
@@ -85,6 +91,7 @@ impl CompanionRuntime {
             secrets,
             engine,
             notices: Mutex::new(notices),
+            voice_conversations: Mutex::new(HashMap::new()),
         }
     }
 
@@ -583,6 +590,7 @@ pub async fn send_companion_message(
         conversation_id,
         input: Input::New(text),
         age: current_age_status(),
+        voice: false,
     };
     rt.engine
         .send(request)
@@ -606,6 +614,7 @@ pub async fn retry_companion_message(
         conversation_id: Some(conversation_id),
         input: Input::Retry(message_id),
         age: current_age_status(),
+        voice: false,
     };
     rt.engine
         .send(request)
@@ -626,6 +635,125 @@ pub async fn cancel_companion_reply(
         CancelOutcome::AlreadyFinished => "already_finished",
     };
     Ok(outcome.to_owned())
+}
+
+/// Enregistre les réglages vocaux après validation par le noyau commun.
+#[tauri::command]
+pub async fn save_companion_voice(
+    rt: CompanionState<'_>,
+    companion_id: String,
+    voice: VoiceSettings,
+) -> Result<CompanionData, String> {
+    let voice = voice
+        .normalize()
+        .map_err(|error| format!("invalid: voice:{}", error.wire()))?;
+    rt.repo
+        .update_companion(&companion_id, |data| {
+            data.voice = voice;
+            Ok(data.clone())
+        })
+        .map_err(err)
+}
+
+/// L'interface annonce les capacités du navigateur ; le noyau seul décide si la session peut démarrer.
+#[tauri::command]
+pub fn companion_voice_readiness(
+    settings: VoiceSettings,
+    capabilities: VoiceCapabilities,
+    language: String,
+    call_active: bool,
+) -> Option<VoiceBlock> {
+    readiness(&settings, &capabilities, &language, call_active).err()
+}
+
+#[tauri::command]
+pub fn companion_choose_voice(
+    settings: VoiceSettings,
+    capabilities: VoiceCapabilities,
+    language: String,
+) -> Option<VoiceChoice> {
+    choose_voice(&settings, &capabilities, &language)
+}
+
+#[tauri::command]
+pub fn companion_may_read_aloud(
+    settings: VoiceSettings,
+    capabilities: VoiceCapabilities,
+    language: String,
+    origin: SpeechOrigin,
+) -> bool {
+    may_read_aloud(&settings, &capabilities, &language, origin)
+}
+
+#[tauri::command]
+pub fn companion_voice_step(
+    state: VoiceState,
+    event: String,
+    mode: InputMode,
+    may_start: bool,
+) -> Result<Option<Transition>, String> {
+    let event = VoiceEvent::from_wire(&event)
+        .ok_or_else(|| format!("Unknown voice event: {event}"))?;
+    Ok(voice_step(state, event, mode, may_start))
+}
+
+#[tauri::command]
+pub fn companion_speakable(text: String) -> Speakable {
+    speakable(&text)
+}
+
+/// Envoie la transcription dans l'historique normal et utilise le prompt vocal quand demandé.
+#[tauri::command]
+pub async fn companion_reply(
+    rt: CompanionState<'_>,
+    companion_id: String,
+    transcript: String,
+    voice: bool,
+) -> Result<String, String> {
+    let conversation_id = rt
+        .voice_conversations
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+        .get(&companion_id)
+        .cloned();
+    let outcome = rt
+        .engine
+        .send(SendRequest {
+            request_id: new_id(),
+            companion_id: companion_id.clone(),
+            conversation_id,
+            input: Input::New(transcript),
+            age: current_age_status(),
+            voice,
+        })
+        .await
+        .map_err(|error| {
+            if matches!(&error, ai_companion_runtime::SendError::Gone) {
+                rt.voice_conversations
+                    .lock()
+                    .unwrap_or_else(|poisoned| poisoned.into_inner())
+                    .remove(&companion_id);
+            }
+            error.code()
+        })?;
+    match outcome.status {
+        OutcomeStatus::Answered => {
+            rt.voice_conversations
+                .lock()
+                .unwrap_or_else(|error| error.into_inner())
+                .insert(companion_id, outcome.conversation.id.clone());
+            outcome
+                .conversation
+                .messages
+                .iter()
+                .rev()
+                .find(|message| message.role == Role::Companion)
+                .map(|message| message.text.clone())
+                .ok_or_else(|| "invalid_response".to_owned())
+        }
+        OutcomeStatus::Cancelled => Err("cancelled".into()),
+        OutcomeStatus::Failed { kind, .. } => Err(format!("provider:{}", kind.wire())),
+    }
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -666,9 +794,14 @@ pub async fn delete_companion(
         Err(other) => return Err(err(other)),
     }
     rt.engine.cancel_companion(&companion_id).await;
-    rt.repo
+    let report = rt.repo
         .delete_companion(&companion_id, &*rt.secrets)
-        .map_err(err)
+        .map_err(err)?;
+    rt.voice_conversations
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+        .remove(&companion_id);
+    Ok(report)
 }
 
 /// Efface TOUTES les données Companion (compagnons, conversations, profils fournisseur, clés). Exige la saisie de `SUPPRIMER`.
@@ -681,7 +814,12 @@ pub async fn delete_all_companion_data(
         return Err("confirmation_mismatch".into());
     }
     rt.engine.cancel_everything().await;
-    rt.repo.delete_all(&*rt.secrets).map_err(err)
+    let report = rt.repo.delete_all(&*rt.secrets).map_err(err)?;
+    rt.voice_conversations
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+        .clear();
+    Ok(report)
 }
 
 #[cfg(test)]

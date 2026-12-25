@@ -10,6 +10,7 @@ use crate::{
 use ai_companion_core::{
     memory::{MemoryState, MemoryStore},
     profile::{AgeStatus, CompanionProfile, Relationship},
+    voice::VoiceSettings,
 };
 use ai_hub_logic::{canonical_uuid, StateWriter};
 use serde::{Deserialize, Serialize};
@@ -27,6 +28,9 @@ pub struct CompanionData {
     pub profile: Option<CompanionProfile>,
     #[serde(default)]
     pub memory: MemoryState,
+    /// Settings introduced after the first persisted format. Older companion files use safe defaults.
+    #[serde(default)]
+    pub voice: VoiceSettings,
 }
 
 /// Ligne de la liste des compagnons.
@@ -63,6 +67,10 @@ pub(crate) fn read_data_at(path: &Path) -> Result<CompanionData, StoreError> {
         serde_json::from_slice(&bytes).map_err(|_| StoreError::Invalid("companion_data".into()))?;
     MemoryStore::from_state(data.memory.clone())
         .map_err(|_| StoreError::Invalid("memory".into()))?;
+    data.voice
+        .clone()
+        .normalize()
+        .map_err(|_| StoreError::Invalid("voice".into()))?;
     if let Some(profile) = &data.profile {
         profile
             .clone()
@@ -223,6 +231,7 @@ impl Repository {
         let data = CompanionData {
             profile,
             memory: MemoryState::default(),
+            voice: VoiceSettings::default(),
         };
         self.write_json(&self.layout.profile_path(&id)?, &data)?;
         meta.order.push(id.clone());

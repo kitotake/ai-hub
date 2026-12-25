@@ -1,7 +1,7 @@
 // In-memory stand-in for `@tauri-apps/api/core` + `@tauri-apps/api/event`, used ONLY by the UI tests.
 // It re-implements the *documented behaviour* of the Rust commands; it is not the Rust code, so a
 // green UI test says "the React app behaves correctly against this contract", nothing more.
-import { companionCommands } from "./mock-companion";
+import { companionCommands, voiceScript } from "./mock-companion";
 type Handler = (e: { payload: unknown }) => void;
 type Account = { id: string; name: string; hue: number; used: boolean; provider: string };
 type Page = { id: string; state: string; host: string; load_ms: number | null };
@@ -134,6 +134,7 @@ async function handle(cmd: string, a: Record<string, any>): Promise<unknown> {
     case "set_active_companion":
     case "get_companion_state":
     case "save_companion_profile":
+    case "save_companion_voice":
     case "set_companion_memory_enabled":
     case "set_companion_memory_kind_allowed":
     case "add_companion_memory":
@@ -157,6 +158,12 @@ async function handle(cmd: string, a: Record<string, any>): Promise<unknown> {
     case "send_companion_message":
     case "retry_companion_message":
     case "cancel_companion_reply":
+    case "companion_voice_readiness":
+    case "companion_choose_voice":
+    case "companion_may_read_aloud":
+    case "companion_voice_step":
+    case "companion_speakable":
+    case "companion_reply":
     case "preview_companion_deletion":
     case "delete_companion":
     case "delete_all_companion_data":
@@ -249,4 +256,5 @@ w.__mock = {
   setLatency: (ms: number) => { ctl.latency = ms; },
   setOrphans: (ids: string[]) => { st.orphans = ids; },
   setDegraded: (v: boolean) => { st.degraded = v; },
+  voice: voiceScript,
 };
