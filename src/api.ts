@@ -1,9 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { ProviderId } from "./providers";
-import type { CompanionProfile, MemoryItem, MemoryKind, MemoryState } from "./companion/contract";
-
-export interface CompanionData { profile: CompanionProfile | null; memory: MemoryState }
 
 /** Mirrors `Account` in src-tauri/src/main.rs. */
 export interface Account {
@@ -74,13 +71,8 @@ export const api = {
   scanOrphans: () => invoke<string[]>("scan_orphans"),
   purgeOrphans: (ids: string[]) => invoke<Snapshot>("purge_orphans", { ids }),
   diagnostics: () => invoke<string>("get_diagnostics"),
-  companionState: (companionId: string) => invoke<CompanionData>("get_companion_state", { companionId }),
-  saveCompanionProfile: (companionId: string, profile: CompanionProfile) => invoke<CompanionData>("save_companion_profile", { companionId, profile }),
-  setCompanionMemory: (companionId: string, enabled: boolean) => invoke<MemoryState>("set_companion_memory_enabled", { companionId, enabled }),
-  addCompanionMemory: (companionId: string, kind: MemoryKind, text: string) => invoke<MemoryItem[]>("add_companion_memory", { companionId, kind, text }),
-  updateCompanionMemory: (companionId: string, memoryId: string, text: string) => invoke<MemoryItem[]>("update_companion_memory", { companionId, memoryId, text }),
-  deleteCompanionMemory: (companionId: string, memoryId: string) => invoke<MemoryItem[]>("delete_companion_memory", { companionId, memoryId }),
-  clearCompanionMemory: (companionId: string) => invoke<MemoryItem[]>("clear_companion_memory", { companionId }),
+  /** Opens the independent AI Companion window (Ctrl+Shift+C). */
+  openCompanion: () => invoke<void>("open_companion_window"),
 };
 
 export const onPageState = (cb: (p: PageState) => void): Promise<UnlistenFn> =>

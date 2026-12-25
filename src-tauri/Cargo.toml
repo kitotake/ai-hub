@@ -18,6 +18,16 @@ uuid = { version = "1", features = ["v4"] }
 tokio = { version = "1", features = ["time"] }
 ai-hub-logic = { path = "../crates/ai-hub-logic" }
 ai-companion-core = { path = "../crates/ai-companion-core" }
+ai-companion-store = { path = "../crates/ai-companion-store" }
+ai-companion-runtime = { path = "../crates/ai-companion-runtime" }
+
+# Clés d'API : Gestionnaire d'identification de Windows (Credential Manager). Hors Windows, aucun coffre.
+[target.'cfg(windows)'.dependencies]
+keyring = { version = "3", default-features = false, features = ["windows-native"] }
+
+[dev-dependencies]
+# `test` = runtime simulé de Tauri : les tests d'IPC appellent les vraies commandes avec de vrais arguments JSON.
+tauri = { version = "2.13", features = ["test", "unstable"] }
 
 [profile.release]
 strip = true

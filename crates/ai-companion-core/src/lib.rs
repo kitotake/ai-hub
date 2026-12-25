@@ -7,6 +7,8 @@
 //! * [`profile`] — relation et personnalisation, relations romantiques **réservées aux adultes** ;
 //! * [`memory`] — mémoire consultable, modifiable, supprimable, désactivable ;
 //! * [`prompt`] — consignes système avec règles de sécurité impératives ;
+//! * [`conversation`] — messages, état de livraison, sélection du contexte envoyé au fournisseur ;
+//! * [`wire_openai`] — format des échanges avec un fournisseur « compatible OpenAI » (sans réseau) ;
 //! * [`text`] et [`time`] — nettoyage de texte et dates sans fuseau, partagés avec le Kotlin.
 //!
 //! Le noyau n'a ni horloge, ni générateur d'identifiants, ni accès disque : la plateforme lui fournit
@@ -19,8 +21,10 @@ mod wire;
 
 pub mod availability;
 pub mod call;
+pub mod conversation;
 pub mod memory;
 pub mod profile;
 pub mod prompt;
 pub mod text;
 pub mod time;
+pub mod wire_openai;

@@ -13,12 +13,21 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod companion;
+mod companion_window;
 mod compat;
+mod credentials;
 mod logic;
 
 use companion::{
-    add_companion_memory, clear_companion_memory, delete_companion_memory, get_companion_state,
-    save_companion_profile, set_companion_memory_enabled, update_companion_memory,
+    add_companion_memory, bind_companion_provider, cancel_companion_reply, clear_companion_memory,
+    clear_conversation_history, clear_provider_key, create_companion, create_conversation,
+    delete_all_companion_data, delete_companion, delete_companion_memory, delete_conversation,
+    delete_provider, get_companion_state, get_conversation, grant_provider_consent,
+    list_companions, list_conversations, list_providers, open_companion_window,
+    preview_companion_deletion, retry_companion_message, revoke_provider_consent,
+    save_companion_profile, save_provider, send_companion_message, set_active_companion,
+    set_companion_memory_enabled, set_companion_memory_kind_allowed, set_provider_key,
+    test_provider_connection, update_companion_memory,
 };
 
 use ai_hub_logic::{
@@ -1241,10 +1250,13 @@ fn main() {
             }
         }))
         .plugin(tauri_plugin_opener::init())
+        // Fenêtre Companion : annule les requêtes en cours à sa fermeture ; fermer AI Hub la ferme. N'altère pas le
+        // gestionnaire d'événements de la fenêtre principale.
+        .on_window_event(companion_window::on_window_event)
         .setup(move |app| {
             let dir = app.path().app_data_dir()?;
             fs::create_dir_all(&dir)?;
-            app.manage(companion::CompanionStore::new(dir.clone()));
+            app.manage(companion::CompanionRuntime::new(dir.clone()));
             let _ = LOG_DIR.set(dir.clone());
             let writer = StateWriter::new();
             let (mut data, mut degraded) = match load_persisted(&dir, &writer) {
@@ -1365,13 +1377,38 @@ fn main() {
             scan_orphans,
             purge_orphans,
             get_diagnostics,
+            open_companion_window,
+            list_companions,
+            create_companion,
+            set_active_companion,
             get_companion_state,
             save_companion_profile,
             set_companion_memory_enabled,
+            set_companion_memory_kind_allowed,
             add_companion_memory,
             update_companion_memory,
             delete_companion_memory,
-            clear_companion_memory
+            clear_companion_memory,
+            list_providers,
+            save_provider,
+            delete_provider,
+            set_provider_key,
+            clear_provider_key,
+            bind_companion_provider,
+            grant_provider_consent,
+            revoke_provider_consent,
+            test_provider_connection,
+            list_conversations,
+            get_conversation,
+            create_conversation,
+            delete_conversation,
+            clear_conversation_history,
+            send_companion_message,
+            retry_companion_message,
+            cancel_companion_reply,
+            preview_companion_deletion,
+            delete_companion,
+            delete_all_companion_data
         ])
         .run(context);
 

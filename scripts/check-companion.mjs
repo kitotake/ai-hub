@@ -20,6 +20,8 @@ export const CONSUMERS = {
 export const NOT_REPLAYED = {
   kotlin: {
     "memory-state.json": "la mémoire n'est pas encore reprise côté Android",
+    "conversation-cases.json": "la conversation n'est pas encore reprise côté Android (Windows d'abord)",
+    "openai-wire-cases.json": "le client du fournisseur d'IA n'existe pas encore côté Android (Windows d'abord)",
   },
   typescript: {
     "text-cases.json": "le nettoyage de texte n'existe que dans le noyau",

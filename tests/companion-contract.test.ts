@@ -15,6 +15,14 @@ import {
   VOCABULARY,
   isCallStateWire,
 } from "../src/companion/contract.ts";
+import {
+  CONVERSATION_KEYS,
+  CONVERSATION_LIMITS,
+  CONVERSATION_VOCABULARY,
+  FAILURE_KINDS,
+  MESSAGE_KEYS,
+  ROLES,
+} from "../src/companion/conversation.ts";
 
 // Les fichiers de contract/companion/ sont le contrat commun à Rust, Kotlin et TypeScript.
 // Ici : le TypeScript doit en reprendre exactement le vocabulaire, les limites et les formes.
@@ -175,4 +183,56 @@ test("isCallStateWire accepts the five states and nothing else", () => {
   for (const bad of ["needs_override", "needs_override:nope", "calling", "", "Idle", null, 3]) {
     assert.equal(isCallStateWire(bad), false, String(bad));
   }
+});
+
+test("conversation: vocabulary and limits match conversation-cases.json", () => {
+  const doc = load("conversation-cases.json");
+  assert.equal(typeof doc.description, "string");
+  assert.deepEqual(Object.keys(CONVERSATION_VOCABULARY).sort(), Object.keys(doc.vocabulary).sort());
+  for (const [key, names] of Object.entries(CONVERSATION_VOCABULARY)) {
+    assert.deepEqual([...names], doc.vocabulary[key], key);
+  }
+  assert.deepEqual(CONVERSATION_LIMITS, doc.limits);
+});
+
+test("conversation: the example message and conversation have exactly the keys of the TypeScript interfaces", () => {
+  const { example } = load("conversation-cases.json");
+  const assertMessage = (message: Json, where: string) => {
+    assertKeys(message, MESSAGE_KEYS, where);
+    oneOf(CONVERSATION_VOCABULARY.role, message.role, where);
+    oneOf(CONVERSATION_VOCABULARY.message_status, message.status, where);
+    assert.ok(message.failure === null || FAILURE_KINDS.includes(message.failure), where);
+    assert.equal(typeof message.text, "string", where);
+    assert.ok(Number.isInteger(message.created_at), where);
+  };
+  assertMessage(example.message, "message");
+  assertKeys(example.conversation, CONVERSATION_KEYS, "conversation");
+  assert.ok(example.conversation.messages.length >= 3);
+  for (const message of example.conversation.messages) assertMessage(message, example.conversation.id);
+});
+
+test("conversation: context cases only use the shared vocabulary", () => {
+  const doc = load("conversation-cases.json");
+  assert.ok(doc.context_cases.length >= 4);
+  for (const c of doc.context_cases) {
+    for (const m of [...(c.messages ?? []), ...(c.generate ? [c.generate.last] : [])]) {
+      oneOf(CONVERSATION_VOCABULARY.role, m.role, c.name);
+      oneOf(CONVERSATION_VOCABULARY.message_status, m.status, c.name);
+    }
+  }
+  for (const c of [...doc.user_text_cases, ...doc.reply_cases]) {
+    if (c.expect.error) oneOf(CONVERSATION_VOCABULARY.conversation_error, c.expect.error, c.name);
+  }
+});
+
+test("openai wire: cases only use the shared vocabulary", () => {
+  const doc = load("openai-wire-cases.json");
+  assert.equal(typeof doc.description, "string");
+  for (const c of doc.request_cases) {
+    for (const m of c.messages) oneOf(ROLES, m.role, c.name);
+    assert.equal(c.expect.stream, false, c.name);
+  }
+  for (const c of doc.status_cases) oneOf(FAILURE_KINDS, c.kind, String(c.status));
+  const wireErrors = ["invalid_json", "no_choice", "empty_reply"];
+  for (const c of doc.response_cases) if (c.expect.error) oneOf(wireErrors, c.expect.error, c.name);
 });
