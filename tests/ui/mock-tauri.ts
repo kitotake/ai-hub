@@ -1,9 +1,7 @@
 // In-memory stand-in for `@tauri-apps/api/core` + `@tauri-apps/api/event`, used ONLY by the UI tests.
 // It re-implements the *documented behaviour* of the Rust commands; it is not the Rust code, so a
 // green UI test says "the React app behaves correctly against this contract", nothing more.
-import voiceTransitions from "../../contract/companion/voice-transitions.json";
-import { DEFAULT_VOICE_SETTINGS, type VoiceSettings } from "../../src/companion/contract";
-
+import { companionCommands, voiceScript } from "./mock-companion";
 type Handler = (e: { payload: unknown }) => void;
 type Account = { id: string; name: string; hue: number; used: boolean; provider: string };
 type Page = { id: string; state: string; host: string; load_ms: number | null };
@@ -29,15 +27,6 @@ const st = {
   revision: 0,
 };
 const ctl = { autoReady: true, latency: 0, failures: new Map<string, string>(), calls: [] as { cmd: string; args: unknown }[], seq: 3 };
-const companionData = new Map<string, { profile: unknown; memory: { settings: { enabled: boolean; allowed_kinds: string[] }; items: Array<{ id: string; kind: string; text: string; updated_at: number }> }; voice: VoiceSettings }>();
-// Voice: what the (stateless) backend answers is scripted by the tests, except `companion_voice_step`, which is read
-// from the shared contract table so UI flows run against the real transitions rather than a re-implementation.
-type TransitionRow = { state: string; event: string; mode: string; may_start: boolean | string; outcome: string; next?: string; actions?: string[] };
-const voiceScript = {
-  readiness: null as string | null,
-  choice: undefined as unknown,
-  reply: (_: Record<string, any>): unknown => { throw "AI access is not configured yet."; },
-};
 const PROVIDER_HOSTS: Record<string, string> = {
   claude: "claude.ai",
   chatgpt: "chatgpt.com",
@@ -139,30 +128,46 @@ function startLoad(id: string) {
 async function handle(cmd: string, a: Record<string, any>): Promise<unknown> {
   switch (cmd) {
     case "get_state": return snapshot(st.startupNotice);
-    case "get_companion_state": return structuredClone(companionData.get(a.companionId) ?? { voice: structuredClone(DEFAULT_VOICE_SETTINGS), profile: null, memory: { settings: { enabled: false, allowed_kinds: ["name", "preference", "interest", "habit", "topic", "goal", "relational_preference"] }, items: [] } });
-    case "save_companion_profile": { const d = companionData.get(a.companionId) ?? { profile: null, memory: { settings: { enabled: false, allowed_kinds: [] }, items: [] }, voice: structuredClone(DEFAULT_VOICE_SETTINGS) }; d.profile = a.profile; companionData.set(a.companionId, d); return structuredClone(d); }
-    case "set_companion_memory_enabled": { const d = companionData.get(a.companionId) ?? (await handle("get_companion_state", a)) as any; d.memory.settings.enabled = a.enabled; companionData.set(a.companionId, d); return structuredClone(d.memory); }
-    case "add_companion_memory": { const d = companionData.get(a.companionId) ?? (await handle("get_companion_state", a)) as any; if (!d.memory.settings.enabled) throw "Memory rejected: Disabled"; d.memory.items.push({ id: `m-${ctl.seq++}`, kind: a.kind, text: a.text, updated_at: Math.floor(Date.now() / 1000) }); companionData.set(a.companionId, d); return structuredClone(d.memory.items); }
-    case "update_companion_memory": { const d = companionData.get(a.companionId); if (!d) throw "Memory update rejected: NotFound"; const item = d.memory.items.find((x: any) => x.id === a.memoryId); if (!item) throw "Memory update rejected: NotFound"; item.text = a.text; companionData.set(a.companionId, d); return structuredClone(d.memory.items); }
-    case "delete_companion_memory": { const d = companionData.get(a.companionId); if (!d) throw "Memory delete rejected: NotFound"; d.memory.items = d.memory.items.filter((x: any) => x.id !== a.memoryId); companionData.set(a.companionId, d); return structuredClone(d.memory.items); }
-    case "save_companion_voice": { const d = companionData.get(a.companionId) ?? (await handle("get_companion_state", a)) as any; d.voice = structuredClone(a.voice); companionData.set(a.companionId, d); return structuredClone(d); }
-    case "companion_voice_readiness": return voiceScript.readiness;
-    case "companion_choose_voice": {
-      if (voiceScript.choice !== undefined) return voiceScript.choice;
-      const voices = (a.capabilities as { voices: Array<{ id: string }> }).voices;
-      const saved = voices.find((v) => v.id === a.settings.voice_id);
-      return saved ? { voice_id: saved.id, basis: "saved" } : voices[0] ? { voice_id: voices[0].id, basis: "automatic" } : null;
-    }
-    case "companion_may_read_aloud": return a.origin === "reply_to_user" && a.settings.read_replies_aloud === true;
-    case "companion_voice_step": {
-      const rows = (voiceTransitions as { rows: TransitionRow[] }).rows;
-      const row = rows.find((r) => r.state === a.state && r.event === a.event && (r.mode === "any" || r.mode === a.mode) && (r.may_start === "any" || r.may_start === a.mayStart));
-      if (!row) throw `Unknown voice event: ${a.event}`;
-      return row.outcome === "moved" ? { next: row.next, actions: row.actions } : null;
-    }
-    case "companion_speakable": return { chunks: String(a.text).split(/\n+/).map((line) => line.replace(/[*_`#>]/g, "").trim()).filter(Boolean), truncated: false };
-    case "companion_reply": return voiceScript.reply(a);
-    case "clear_companion_memory": { const d = companionData.get(a.companionId); if (d) d.memory.items = []; return structuredClone(d?.memory.items ?? []); }
+    case "open_companion_window":
+    case "list_companions":
+    case "create_companion":
+    case "set_active_companion":
+    case "get_companion_state":
+    case "save_companion_profile":
+    case "save_companion_voice":
+    case "set_companion_memory_enabled":
+    case "set_companion_memory_kind_allowed":
+    case "add_companion_memory":
+    case "update_companion_memory":
+    case "delete_companion_memory":
+    case "clear_companion_memory":
+    case "list_providers":
+    case "save_provider":
+    case "delete_provider":
+    case "set_provider_key":
+    case "clear_provider_key":
+    case "bind_companion_provider":
+    case "grant_provider_consent":
+    case "revoke_provider_consent":
+    case "test_provider_connection":
+    case "list_conversations":
+    case "get_conversation":
+    case "create_conversation":
+    case "delete_conversation":
+    case "clear_conversation_history":
+    case "send_companion_message":
+    case "retry_companion_message":
+    case "cancel_companion_reply":
+    case "companion_voice_readiness":
+    case "companion_choose_voice":
+    case "companion_may_read_aloud":
+    case "companion_voice_step":
+    case "companion_speakable":
+    case "companion_reply":
+    case "preview_companion_deletion":
+    case "delete_companion":
+    case "delete_all_companion_data":
+      return companionCommands[cmd](a);
     case "create_account": {
       if (st.accounts.length >= 20) throw "Limit reached: 20 instances.";
       const name = normalizeName(a.name);

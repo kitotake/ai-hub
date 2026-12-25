@@ -1,0 +1,65 @@
+{
+  "description": "Référence de la sidebar AI Hub prise avant le projet AI Companion. Générée par `node scripts/check-sidebar-frozen.mjs --write` sur le commit d'origine ; ne pas régénérer pour faire passer un test.",
+  "baselineCommit": "b40cc11ad9a2d8906ecc13161e432a3cfcfff96a",
+  "enforceGraph": true,
+  "frozen": {
+    "src/components/Sidebar.tsx": "4b786fb1b4b9b6f188a41be5f89894a046409fff0b843d6c020bb81c2748e248",
+    "src/components/AccountList.tsx": "7ba45b1e954b10bc8bfe449685f4b1784fbdb209ec4f9380e8ba5ebcd3f330a0",
+    "src/components/AccountItem.tsx": "28a5ed48b275a879d21946a5534030f3ba3e7770b869f372bad28b189abc094d",
+    "src/components/StatusPanel.tsx": "693862fed2bd7cf1809bc84c60edbd9fa24bfd0e20c77790227c473cf296f9b1",
+    "src/components/Maintenance.tsx": "d57537b83886b6002910b8bc985589893f217bd93622ddfdae9eef91f858c7d8",
+    "src/components/ProviderPicker.tsx": "60a3f355e5bfcb109b817de6b2b3cf86e3bf595ef31a0993975218825b0904c5",
+    "src/components/Icon.tsx": "8eac580d90cf6c53569661b4f08014b5952069800a0c37f05a6dba6d29c3dbbe",
+    "src/hooks/useHub.ts": "51b31f5b91e42e642f8477de75f0aeea86382131ce14893b2a3c0b727279929e",
+    "src/hooks/revision.ts": "3f6fc6d0f3b79f590a09ab4a2bc74e09e0be58555a213a0b69b570b3483e04c9",
+    "src/providers.ts": "c96cdaf6178ff95470d0cc13f11f370f8fca72a0db68e9e06a23033d73ef9228",
+    "src/lib/format.ts": "7a43ca48fc05aee2214a6d199996232f3d91341b8b3508934628d790d726d5bd",
+    "src/styles/_tokens.scss": "52a4b287e3e9e7ed7c301225c7cac23b762a7f309bc5b7d9f9a7978be48c0105",
+    "src/styles/_base.scss": "82f4819fe1218e1e2e8d717508e5861a1470fb1fe1882677cac5e16780b3e738",
+    "src/styles/_sidebar.scss": "e89d1cf4b48ce714a76e27fbfdc28896f8d89503576a20e61527f202ca04fdf8",
+    "src/styles/_accounts.scss": "2f824feaae50ef2235155f26e50bb7795f68dab70196ad177d50ff9b631b53b0",
+    "src/styles/_status.scss": "254535f32fbe9c4105d15f064572eb837cca756b17adac8c28e777fe9eb3ef18",
+    "src/styles/_responsive.scss": "2ae7025dd7ac8b1a5b552e688d036284f76b7b3385d1dcf3effdc5b5ee58aebf",
+    "src/styles/_provider-picker.scss": "d7289fdfac4b73d038ee90dd046ea6aeb6738e9a65b4eb3bb74b0438d79d068c",
+    "src/main.tsx": "18bf7da14fb8e6a5d95db163700a5ff7f70edaf1ddceef215f94ca5f714fc5ff",
+    "index.html": "2369e705b45c4807d5cd4ab30cd5f6654002e1318af2099ecba6db6d5c3abb50",
+    "src-tauri/capabilities/default.json": "beca2c0fd5ee693766bd9886479d9c1271f34a55ed56f9bd41c0c61f99e986ca"
+  },
+  "shared": {
+    "src/App.tsx": {
+      "baseline": "0641b5d9d4edfbcb76f41068f5b549d67caa1021ba664df01ddec2caeb94f7f1",
+      "expected": "8ba15ecbb8d098b63c946a76f849a8c3eec7d29c45e8eb0e4a46914e6ed94c61"
+    },
+    "src/styles/main.scss": {
+      "baseline": "ce9c67eb76d6661ea11a9687b9680e420a2befb567aefd22b414af5549212509",
+      "expected": "bcca031b3c4a128106a13a687bb104c8b1f1cccb239658a826628b5be8c0d001"
+    }
+  },
+  "rustFunctions": {
+    "layout": {
+      "file": "src-tauri/src/main.rs",
+      "sha": "88806d454f0808d58794951a4c57bfcad4a37d91bb97c28e23926276e718f5ab"
+    },
+    "geometry": {
+      "file": "src-tauri/src/main.rs",
+      "sha": "64cb8cbc430be91e03823775f17b3280dc3090f93761d9b3d327bb55bf92e7a7"
+    },
+    "current_sidebar": {
+      "file": "src-tauri/src/main.rs",
+      "sha": "d4a52d059413e3596f4cfa625ddd47fcc5d6255014a2b96cd4e533d87ce1f361"
+    },
+    "remember_window_size": {
+      "file": "src-tauri/src/main.rs",
+      "sha": "49e51197e96903a6c67d43c9181d86a6040b8a3a263cc0cdb83a3c47421e40c7"
+    },
+    "sidebar_width": {
+      "file": "src-tauri/src/logic.rs",
+      "sha": "8287c8b3f52607742a6a3fb495d31663ba6f17462b11f498d07cf270df9d4172"
+    },
+    "main_window_block": {
+      "file": "src-tauri/src/main.rs",
+      "sha": "6a290ac361cb9b17371fc65c1c97b810225583c13c80e518ffbb407217b5a2fa"
+    }
+  },
+  "sidebarCssSha256": "73796a0e265889559481862aeb0473f0e03f3a332123ef3908dc50562af7dbbf"
+}

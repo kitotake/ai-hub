@@ -60,6 +60,43 @@ jobs:
       - run: cargo clippy --manifest-path crates/ai-companion-core/Cargo.toml --all-targets --locked -- -D warnings
       - run: cargo test --manifest-path crates/ai-companion-core/Cargo.toml --locked
 
+  companion-store:
+    # Stockage natif d'AI Companion (disque, sans Tauri ni réseau) : compagnons multiples, historique, profils
+    # fournisseur, suppression complète avec reprise. Les tests de suppression et de reprise vivent ici, pas dans
+    # le crate Tauri (dont `cargo test` n'est pas lancé en CI).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: node scripts/check-lock.mjs crates/ai-companion-store/Cargo.toml crates/ai-companion-store/Cargo.lock
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: crates/ai-companion-store
+      - run: cargo fmt --manifest-path crates/ai-companion-store/Cargo.toml --check
+      - run: cargo clippy --manifest-path crates/ai-companion-store/Cargo.toml --all-targets --locked -- -D warnings
+      - run: cargo test --manifest-path crates/ai-companion-store/Cargo.toml --locked
+
+  companion-runtime:
+    # Client du fournisseur d'IA (OpenAI, Ollama), délais, annulation réelle des requêtes HTTP, orchestration de
+    # l'envoi. Les tests tournent contre de faux serveurs locaux : aucune clé d'API réelle, aucun accès Internet.
+    # TLS : `native-tls` (Schannel sous Windows) ; sous Linux, OpenSSL (en-têtes installés ci-dessous).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: node scripts/check-lock.mjs crates/ai-companion-runtime/Cargo.toml crates/ai-companion-runtime/Cargo.lock
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libssl-dev pkg-config
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: crates/ai-companion-runtime
+      - run: cargo fmt --manifest-path crates/ai-companion-runtime/Cargo.toml --check
+      - run: cargo clippy --manifest-path crates/ai-companion-runtime/Cargo.toml --all-targets --locked -- -D warnings
+      - run: cargo test --manifest-path crates/ai-companion-runtime/Cargo.toml --locked
+
   tauri-windows:
     runs-on: windows-latest
     needs: [web]

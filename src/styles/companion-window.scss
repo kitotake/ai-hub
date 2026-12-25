@@ -1,0 +1,4 @@
+// Entry stylesheet of the AI Companion window (companion.html). The sidebar never loads it: it has its own
+// entry (main.scss) and shares only the tokens and base element styles, read-only.
+@use "base";
+@use "companion";

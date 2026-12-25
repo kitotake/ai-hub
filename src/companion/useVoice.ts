@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { api } from "../api";
+import { companionApi } from "./api";
 import { LIMITS, type VoiceCapabilities, type VoiceEventWire, type VoiceSettings } from "./contract";
 import { explainReplyError } from "./reply";
 import { listen, onVoicesChanged, readCapabilities, speak } from "./speech";
@@ -61,8 +61,8 @@ export function useVoiceConversation(options: ConversationOptions): VoiceConvers
           },
         };
       },
-      step: (state, event, mode, mayStart) => api.voiceStep(state, event, mode, mayStart),
-      speakable: (text) => api.speakable(text),
+      step: (state, event, mode, mayStart) => companionApi.voiceStep(state, event, mode, mayStart),
+      speakable: (text) => companionApi.speakable(text),
       reply: (transcript) => optionsRef.current.reply(transcript),
       listen,
       speak,

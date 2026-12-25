@@ -6,7 +6,7 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { mkdirSync } from "node:fs";
-import { buildUi } from "./build.mjs";
+import { buildCompanionUi, buildUi } from "./build.mjs";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
@@ -16,10 +16,13 @@ if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 
 let browser;
 let indexUrl;
+let companionUrl;
 
 before(async () => {
   const { out } = await buildUi();
+  await buildCompanionUi();
   indexUrl = pathToFileURL(join(out, "index.html")).href;
+  companionUrl = pathToFileURL(join(out, "companion.html")).href;
   browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
 });
 after(async () => { await browser?.close(); });
@@ -655,15 +658,20 @@ const VOICES = [
 ];
 const SPEECH = speechInit({ voices: VOICES, recognition: true });
 const COMPANION_ID = "00000000-0000-4000-8000-000000000001";
+const companionSeed = `window.__companionSeed = { ready: "Alex", id: "${COMPANION_ID}" };`;
+const voiceScenario = (fn, options = {}) => {
+  const init = options.init ? `${options.init}; ${companionSeed}` : companionSeed;
+  return scenario(fn, { width: 800, ...options, init });
+};
 
 async function openCompanion(page) {
-  await page.goto(`${indexUrl}?companion&companionId=${COMPANION_ID}`);
-  await page.getByRole("heading", { name: "AI Companion" }).waitFor();
-  await page.getByRole("button", { name: "Personnaliser", exact: true }).waitFor();
+  await page.goto(companionUrl);
+  await page.getByRole("tab", { name: "Conversation vocale", exact: true }).click();
+  await page.getByRole("heading", { name: "Conversation vocale", exact: true }).waitFor();
 }
 async function openVoiceSettings(page) {
   await openCompanion(page);
-  await page.getByRole("button", { name: "Personnaliser", exact: true }).click();
+  await page.getByRole("tab", { name: "Voix", exact: true }).click();
   await page.getByRole("heading", { name: "Voix", exact: true }).waitFor();
 }
 async function acknowledgeVoiceNotice(page) {
@@ -677,7 +685,7 @@ const micOpen = (page) => page.locator('.voice-mic[data-open="true"]').count();
 const recognizers = (page) => page.evaluate(() => window.__speech.recognizers.map((r) => ({ started: r.started, stopped: r.stopped, aborted: r.aborted, lang: r.lang })));
 
 test("U35 voice settings: the information comes first; acknowledging it saves it and unlocks the controls", () =>
-  scenario(async (page, h) => {
+  voiceScenario(async (page, h) => {
     await openVoiceSettings(page);
     await page.locator("section.voice").scrollIntoViewIfNeeded();
     await h.shot("u35-voice-notice");
@@ -701,7 +709,7 @@ test("U35 voice settings: the information comes first; acknowledging it saves it
   }, { init: SPEECH }));
 
 test("U36 voice picker: online voices stay disabled until allowed; the choice is saved with the platform identifier", () =>
-  scenario(async (page, h) => {
+  voiceScenario(async (page, h) => {
     await openVoiceSettings(page);
     await acknowledgeVoiceNotice(page);
     const select = page.locator("section.voice select");
@@ -725,7 +733,7 @@ test("U36 voice picker: online voices stay disabled until allowed; the choice is
   }, { init: SPEECH }));
 
 test("U37 preview: the sample is read with the chosen voice and the slider values, and can be stopped", () =>
-  scenario(async (page) => {
+  voiceScenario(async (page) => {
     await openVoiceSettings(page);
     await acknowledgeVoiceNotice(page);
     await page.locator("section.voice select").selectOption("fr-henri");
@@ -748,7 +756,7 @@ test("U37 preview: the sample is read with the chosen voice and the slider value
   }, { init: speechInit({ voices: VOICES, recognition: true, autoEnd: false }) }));
 
 test("U38 a rejected voice save shows the backend message and keeps the changes", () =>
-  scenario(async (page, h) => {
+  voiceScenario(async (page, h) => {
     await openVoiceSettings(page);
     await acknowledgeVoiceNotice(page);
     const rate = page.locator('section.voice input[type="range"]').first();
@@ -760,8 +768,8 @@ test("U38 a rejected voice save shows the backend message and keeps the changes"
     assert.equal(await page.getByRole("button", { name: "Enregistrer la voix" }).isDisabled(), false, "on peut réessayer");
   }, { init: SPEECH }));
 
-test("U39 the voice section fits the 260 px column: nothing overflows sideways", () =>
-  scenario(async (page, h) => {
+test("U39 the voice screens fit inside the Companion window", () =>
+  voiceScenario(async (page, h) => {
     const overflow = () => page.evaluate(() => {
       const limit = document.documentElement.clientWidth;
       const bad = [];
@@ -771,17 +779,7 @@ test("U39 the voice section fits the 260 px column: nothing overflows sideways",
       }
       return { bad, scroll: document.documentElement.scrollWidth, limit };
     });
-    // Le bouton d'action de l'en-tête ne doit recouvrir ni le titre, ni le sous-titre, ni le repère.
-    const headerOverlaps = () => page.evaluate(() => {
-      const head = document.querySelector(".companion-head");
-      const action = head.querySelector(":scope > button").getBoundingClientRect();
-      const touches = (b) => !(b.right <= action.left || b.left >= action.right || b.bottom <= action.top || b.top >= action.bottom);
-      return [...head.querySelectorAll("h1, p, .companion-mark, :scope > div > button")]
-        .filter((el) => touches(el.getBoundingClientRect()))
-        .map((el) => el.tagName);
-    });
     await openVoiceSettings(page);
-    assert.deepEqual(await headerOverlaps(), [], "en-tête");
     let measured = await overflow();
     assert.deepEqual(measured.bad, [], "information");
     assert.ok(measured.scroll <= measured.limit);
@@ -790,16 +788,15 @@ test("U39 the voice section fits the 260 px column: nothing overflows sideways",
     await page.getByRole("radio", { name: /Mains libres/ }).check();
     measured = await overflow();
     assert.deepEqual(measured.bad, [], "réglages");
-    assert.ok(measured.scroll <= measured.limit, "la page ne défile pas latéralement (en-tête compris)");
+    assert.ok(measured.scroll <= measured.limit, "la page ne défile pas latéralement");
     await page.locator("section.voice .voice-buttons").last().scrollIntoViewIfNeeded();
     await h.shot("u39-voice-260px");
 
     // La vue discussion, avec le panneau de conversation vocale ouvert et le micro allumé.
-    await page.getByRole("button", { name: "Conversation", exact: true }).click();
+    await page.getByRole("tab", { name: "Conversation vocale", exact: true }).click();
     await startConversation(page);
     await page.getByRole("button", { name: "Parler", exact: true }).click();
     await listening(page).waitFor();
-    assert.deepEqual(await headerOverlaps(), [], "en-tête (conversation)");
     measured = await overflow();
     assert.deepEqual(measured.bad, [], "conversation");
     assert.ok(measured.scroll <= measured.limit);
@@ -807,7 +804,7 @@ test("U39 the voice section fits the 260 px column: nothing overflows sideways",
   }, { init: SPEECH }));
 
 test("U40 voice conversation, push to talk: the microphone indicator is lit only while listening", () =>
-  scenario(async (page, h) => {
+  voiceScenario(async (page, h) => {
     await openCompanion(page);
     await h.mock(() => { window.__mock.voice.reply = (a) => `Bien reçu : ${a.transcript}`; });
 
@@ -845,13 +842,13 @@ test("U40 voice conversation, push to talk: the microphone indicator is lit only
   }, { init: speechInit({ voices: VOICES, recognition: true, autoEnd: false }) }));
 
 test("U41 without a configured AI, the turn ends politely and the microphone stays closed", () =>
-  scenario(async (page) => {
+  voiceScenario(async (page) => {
     await openCompanion(page);
     await startConversation(page);
     await page.getByRole("button", { name: "Parler", exact: true }).click();
     await page.evaluate(() => window.__speech.say("Salut"));
     await page.getByRole("button", { name: "Envoyer" }).click();
-    await page.getByRole("alert").getByText("La connexion IA n’est pas configurée").waitFor();
+    await page.getByRole("alert").getByText("Aucune IA n'est connectée").waitFor();
     await ready(page).waitFor();
     assert.equal(await micOpen(page), 0);
     assert.equal((await page.evaluate(() => window.__speech.spoken)).length, 0, "rien n’est lu sans réponse");
@@ -859,11 +856,11 @@ test("U41 without a configured AI, the turn ends politely and the microphone sta
   }, { init: SPEECH }));
 
 test("U42 when the core says a conversation cannot start, the panel explains why and leads to the settings", () =>
-  scenario(async (page, h) => {
+  voiceScenario(async (page, h) => {
     await openCompanion(page);
     await h.mock(() => { window.__mock.voice.readiness = "cloud_not_allowed"; });
-    await page.getByRole("button", { name: "Personnaliser", exact: true }).click();
-    await page.getByRole("button", { name: "Conversation", exact: true }).click();
+    await page.getByRole("tab", { name: "Voix", exact: true }).click();
+    await page.getByRole("tab", { name: "Conversation vocale", exact: true }).click();
     await page.getByText("La reconnaissance vocale passe ici par un service en ligne.").waitFor();
     assert.equal(await page.getByRole("button", { name: "Démarrer la conversation vocale" }).count(), 0);
 
@@ -883,20 +880,20 @@ test("U42 when the core says a conversation cannot start, the panel explains why
   }, { init: SPEECH }));
 
 test("U43 without a recognizer in this window, the screen says so and the voice can still be chosen", () =>
-  scenario(async (page, h) => {
+  voiceScenario(async (page, h) => {
     await openCompanion(page);
     await h.mock(() => { window.__mock.voice.readiness = "no_speech_input"; });
-    await page.getByRole("button", { name: "Personnaliser", exact: true }).click();
+    await page.getByRole("tab", { name: "Voix", exact: true }).click();
     await page.getByRole("button", { name: "J’ai compris" }).click();
     await page.getByText("Reconnaissance vocale : non disponible dans cette fenêtre pour l’instant.", { exact: false }).waitFor();
     assert.equal(await page.locator("section.voice select").isEnabled(), true);
-    await page.getByRole("button", { name: "Conversation", exact: true }).click();
+    await page.getByRole("tab", { name: "Conversation vocale", exact: true }).click();
     await page.getByText("La reconnaissance vocale n’est pas disponible dans cette fenêtre pour l’instant.", { exact: false }).waitFor();
     assert.equal((await h.lastCall("companion_voice_readiness")).capabilities.speech_input, null);
   }, { init: speechInit({ voices: VOICES, recognition: false }) }));
 
 test("U44 without speech synthesis, nothing can be previewed and the screen says so", () =>
-  scenario(async (page, h) => {
+  voiceScenario(async (page, h) => {
     await openVoiceSettings(page);
     await acknowledgeVoiceNotice(page);
     await page.getByText("Lecture à voix haute : non disponible dans cette fenêtre", { exact: false }).waitFor();
@@ -906,7 +903,7 @@ test("U44 without speech synthesis, nothing can be previewed and the screen says
   }, { init: speechInit({ voices: [], recognition: false, synthesis: false }) }));
 
 test("U45 the microphone closes when the user cancels or quits, leaves the screen, or hides the window", () =>
-  scenario(async (page) => {
+  voiceScenario(async (page) => {
     await openCompanion(page);
     const startListening = async () => {
       await startConversation(page);
@@ -922,9 +919,9 @@ test("U45 the microphone closes when the user cancels or quits, leaves the scree
     await page.getByRole("button", { name: "Parler", exact: true }).click(); // 1 : on quitte l'écran en écoutant
     await listening(page).waitFor();
     assert.equal((await recognizers(page))[1].aborted, false);
-    await page.getByRole("button", { name: "Personnaliser", exact: true }).click();
+    await page.getByRole("tab", { name: "Voix", exact: true }).click();
     assert.equal((await recognizers(page))[1].aborted, true, "quitter l’écran ferme le micro");
-    await page.getByRole("button", { name: "Conversation", exact: true }).click();
+    await page.getByRole("tab", { name: "Conversation vocale", exact: true }).click();
 
     await startListening(); // 2 : fenêtre masquée
     await page.evaluate(() => {
@@ -945,14 +942,14 @@ test("U45 the microphone closes when the user cancels or quits, leaves the scree
   }, { init: SPEECH }));
 
 test("U46 hands free: the microphone reopens after each reading, and cancelling closes it for good", () =>
-  scenario(async (page, h) => {
+  voiceScenario(async (page, h) => {
     await openVoiceSettings(page);
     await acknowledgeVoiceNotice(page);
     await h.mock(() => { window.__mock.voice.reply = (a) => `Bien reçu : ${a.transcript}`; });
     await page.getByRole("radio", { name: /Mains libres/ }).check();
     await page.getByRole("button", { name: "Enregistrer la voix" }).click();
     await page.getByText("Voix enregistrée sur cet appareil.").waitFor();
-    await page.getByRole("button", { name: "Conversation", exact: true }).click();
+    await page.getByRole("tab", { name: "Conversation vocale", exact: true }).click();
 
     await startConversation(page); // l'utilisateur ouvre explicitement la conversation : le micro s'ouvre
     await listening(page).waitFor();
@@ -972,7 +969,7 @@ test("U46 hands free: the microphone reopens after each reading, and cancelling 
   }, { init: speechInit({ voices: VOICES, recognition: true, autoEnd: false }) }));
 
 test("U47 voices that load after the page appear in the list", () =>
-  scenario(async (page) => {
+  voiceScenario(async (page) => {
     await openVoiceSettings(page);
     await acknowledgeVoiceNotice(page);
     const select = page.locator("section.voice select");

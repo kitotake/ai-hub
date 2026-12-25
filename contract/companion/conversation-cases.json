@@ -1,0 +1,316 @@
+{
+  "description": "Conversation : vocabulaire, limites, nettoyage des messages, s\u00e9lection du contexte envoy\u00e9 au fournisseur d'IA. Rust est l'impl\u00e9mentation de r\u00e9f\u00e9rence ; TypeScript reprend le vocabulaire, les limites et les formes (l'interface montre ce que le noyau d\u00e9cide). Le Kotlin ne reprend pas encore la conversation.",
+  "vocabulary": {
+    "role": [
+      "user",
+      "companion"
+    ],
+    "message_status": [
+      "pending",
+      "answered",
+      "failed",
+      "cancelled"
+    ],
+    "failure_kind": [
+      "invalid_config",
+      "auth",
+      "rate_limited",
+      "network",
+      "timeout",
+      "server",
+      "bad_response"
+    ],
+    "conversation_error": [
+      "empty_message",
+      "message_too_long",
+      "conversation_full",
+      "message_not_found",
+      "invalid_id"
+    ]
+  },
+  "limits": {
+    "message_chars": 4000,
+    "reply_chars": 16000,
+    "conversation_messages": 2000,
+    "context_messages": 40,
+    "context_chars": 24000,
+    "title_chars": 60
+  },
+  "clean_message_cases": [
+    {
+      "input": "a\r\n\r\n\r\nb  ",
+      "expect": "a\n\nb"
+    },
+    {
+      "input": "a\tb   c",
+      "expect": "a b c"
+    },
+    {
+      "input": "\n\n  \nligne\n\n",
+      "expect": "ligne"
+    },
+    {
+      "input": "a\u200bb",
+      "expect": "ab"
+    },
+    {
+      "input": "x\udb40\udc41y",
+      "expect": "xy"
+    },
+    {
+      "input": "l1\u2028l2",
+      "expect": "l1\nl2"
+    },
+    {
+      "input": "a\u0007b",
+      "expect": "ab"
+    },
+    {
+      "input": "def f():\r\n    return 1",
+      "expect": "def f():\n    return 1"
+    },
+    {
+      "input": "    a\n      b",
+      "expect": "a\n  b"
+    },
+    {
+      "input": " \n\t ",
+      "expect": ""
+    },
+    {
+      "input": "caf\u00e9 \ud83d\ude42 \u65e5\u672c\u8a9e",
+      "expect": "caf\u00e9 \ud83d\ude42 \u65e5\u672c\u8a9e"
+    }
+  ],
+  "user_text_cases": [
+    {
+      "name": "vide",
+      "input": "",
+      "expect": {
+        "error": "empty_message"
+      }
+    },
+    {
+      "name": "espaces seuls",
+      "input": " \n\t ",
+      "expect": {
+        "error": "empty_message"
+      }
+    },
+    {
+      "name": "normal",
+      "input": "Bonjour !",
+      "expect": {
+        "ok": "Bonjour !"
+      }
+    },
+    {
+      "name": "limite exacte",
+      "repeat": {
+        "text": "x",
+        "times": 4000
+      },
+      "expect": {
+        "ok_chars": 4000
+      }
+    },
+    {
+      "name": "un de trop",
+      "repeat": {
+        "text": "x",
+        "times": 4001
+      },
+      "expect": {
+        "error": "message_too_long"
+      }
+    },
+    {
+      "name": "points de code, pas octets",
+      "repeat": {
+        "text": "\u00e9",
+        "times": 4000
+      },
+      "expect": {
+        "ok_chars": 4000
+      }
+    }
+  ],
+  "reply_cases": [
+    {
+      "name": "courte",
+      "input": " Salut\r\n",
+      "expect": {
+        "ok": "Salut"
+      }
+    },
+    {
+      "name": "vide",
+      "input": "  ",
+      "expect": {
+        "error": "empty_message"
+      }
+    },
+    {
+      "name": "tronqu\u00e9e",
+      "repeat": {
+        "text": "y",
+        "times": 16050
+      },
+      "expect": {
+        "ok_chars": 16000,
+        "ends_with": "\u2026"
+      }
+    }
+  ],
+  "context_cases": [
+    {
+      "name": "\u00e9carte les messages sans r\u00e9ponse et commence par l'utilisateur",
+      "system_chars": 0,
+      "messages": [
+        {
+          "id": "b0",
+          "role": "companion",
+          "status": "answered",
+          "chars": 5
+        },
+        {
+          "id": "u1",
+          "role": "user",
+          "status": "answered",
+          "chars": 2
+        },
+        {
+          "id": "b1",
+          "role": "companion",
+          "status": "answered",
+          "chars": 2
+        },
+        {
+          "id": "u2",
+          "role": "user",
+          "status": "failed",
+          "chars": 4
+        },
+        {
+          "id": "u3",
+          "role": "user",
+          "status": "cancelled",
+          "chars": 4
+        },
+        {
+          "id": "u4",
+          "role": "user",
+          "status": "pending",
+          "chars": 2
+        }
+      ],
+      "expect_ids": [
+        "u1",
+        "b1",
+        "u4"
+      ]
+    },
+    {
+      "name": "au plus 40 messages, le dernier toujours pr\u00e9sent",
+      "system_chars": 0,
+      "generate": {
+        "pairs": 60,
+        "chars": 1,
+        "last": {
+          "id": "last",
+          "role": "user",
+          "status": "pending",
+          "chars": 1
+        }
+      },
+      "expect_count_at_most": 40,
+      "expect_last": "last",
+      "expect_first_role": "user"
+    },
+    {
+      "name": "budget de caract\u00e8res : le plus ancien est \u00e9cart\u00e9",
+      "system_chars": 23900,
+      "messages": [
+        {
+          "id": "a",
+          "role": "user",
+          "status": "answered",
+          "chars": 100
+        },
+        {
+          "id": "b",
+          "role": "user",
+          "status": "pending",
+          "chars": 100
+        }
+      ],
+      "expect_ids": [
+        "b"
+      ]
+    },
+    {
+      "name": "le dernier message passe m\u00eame hors budget",
+      "system_chars": 48000,
+      "messages": [
+        {
+          "id": "a",
+          "role": "user",
+          "status": "answered",
+          "chars": 100
+        },
+        {
+          "id": "b",
+          "role": "user",
+          "status": "pending",
+          "chars": 100
+        }
+      ],
+      "expect_ids": [
+        "b"
+      ]
+    }
+  ],
+  "example": {
+    "message": {
+      "id": "m1",
+      "role": "user",
+      "text": "Bonjour",
+      "created_at": 1700000000,
+      "status": "pending",
+      "failure": null
+    },
+    "conversation": {
+      "id": "c1",
+      "companion_id": "00000000-0000-4000-8000-000000000001",
+      "title": "Bonjour",
+      "created_at": 1700000000,
+      "updated_at": 1700000001,
+      "messages": [
+        {
+          "id": "m1",
+          "role": "user",
+          "text": "Bonjour",
+          "created_at": 1700000000,
+          "status": "answered",
+          "failure": null
+        },
+        {
+          "id": "m2",
+          "role": "companion",
+          "text": "Salut !",
+          "created_at": 1700000001,
+          "status": "answered",
+          "failure": null
+        },
+        {
+          "id": "m3",
+          "role": "user",
+          "text": "Et toi ?",
+          "created_at": 1700000002,
+          "status": "failed",
+          "failure": "timeout"
+        }
+      ]
+    }
+  }
+}

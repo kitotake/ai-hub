@@ -10,7 +10,8 @@ const rust = readFileSync(join(root, "src-tauri/src/main.rs"), "utf8");
 const rustCompanion = readFileSync(join(root, "src-tauri/src/companion.rs"), "utf8");
 const commandSource = `${rust}\n${rustCompanion}`;
 const providers = readFileSync(join(root, "crates/ai-hub-logic/src/providers.rs"), "utf8");
-const api = readFileSync(join(root, "src/api.ts"), "utf8");
+// L'API de la sidebar (src/api.ts) et celle de Companion (src/companion/api.ts, entrée frontend à part).
+const api = `${readFileSync(join(root, "src/api.ts"), "utf8")}\n${readFileSync(join(root, "src/companion/api.ts"), "utf8")}`;
 const mock = readFileSync(join(root, "tests/ui/mock-tauri.ts"), "utf8");
 
 const problems = [];

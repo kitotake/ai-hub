@@ -1,17 +1,16 @@
-// What the user is told when the companion cannot answer. The messages of the backend are in English and stable:
-// they are the constants of `src-tauri/src/companion.rs`, and a test (`tests/companion-reply.test.ts`) keeps both
-// sides identical.
-export const AI_NOT_CONFIGURED = "AI access is not configured yet.";
-export const NO_PROFILE = "No companion profile yet.";
-export const EMPTY_MESSAGE = "Empty message.";
+import { explain, explainFailure } from "./errors";
+import { FAILURE_KINDS, type FailureKind } from "./conversation";
 
-/** A sentence for the user from the error of `companion_reply`. */
+const failures = new Set<string>(FAILURE_KINDS);
+
+/** Turns the short backend code into a useful French message in the voice panel. */
 export function explainReplyError(error: unknown): string {
-  const text = String(error);
-  if (text.includes(AI_NOT_CONFIGURED)) {
-    return "La connexion IA n’est pas configurée : je ne peux pas répondre pour l’instant.";
+  const text = String(error).trim();
+  if (text.startsWith("provider:")) {
+    const kind = text.slice("provider:".length) as FailureKind;
+    return failures.has(kind) ? explainFailure(kind) : `Je n’ai pas pu répondre (${text}).`;
   }
-  if (text.includes(NO_PROFILE)) return "Enregistre d’abord ton compagnon dans « Personnaliser ».";
-  if (text.includes(EMPTY_MESSAGE)) return "Je n’ai rien entendu.";
-  return `Je n’ai pas pu répondre (${text}).`;
+  if (text === "empty_message") return "Je n’ai rien entendu.";
+  if (text === "cancelled") return "La réponse a été annulée.";
+  return explain(text);
 }

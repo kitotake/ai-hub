@@ -1,8 +1,9 @@
 # AI Hub (Windows) - v0.0.2
 
 One native window, one React sidebar, and one **child WebView2 per AI instance**, each in its own
-WebView2 **named profile** (`profile_identifier`). The app opens provider websites only: no API, no iframe,
-no credential storage, no automated login, no user-agent spoofing.
+WebView2 **named profile** (`profile_identifier`). The provider instances open provider websites only: no API, no iframe,
+no credential storage, no automated login, no user-agent spoofing. The separate **AI Companion** window is the
+only part that talks to an AI provider API (§13).
 
 > **Honest status.** Rust compilation/tests and the UI suite have been run on Windows. The UI tests use
 > a mock backend; real provider/WebView2 sign-in, session restoration and download behavior still need
@@ -90,7 +91,7 @@ Tauri APIs used: `profile_identifier` (stable since 2.13, Windows = WebView2 nam
 |---|---|---|
 | Remote content reaching native APIs | The capability targets only the local `ui` webview; provider pages get **no Tauri IPC**. | By config, not runtime-verified |
 | Account isolation | One WebView2 named profile per account (UUID). Cookies, storage, cache are never shared. | NOT RUN (T1) |
-| Credentials | No passwords, tokens or cookies are read, stored, logged or sent anywhere. No backend, no network code of our own. | By design (code review) |
+| Credentials | The provider instances read, store, log or send no password, token or cookie, and there is no backend. The only network code of our own is the AI Companion HTTP client (Rust, §13): it sends the user's chat messages to the provider the user configured **and consented to**; its API key lives in the Windows Credential Manager (never in a file, never logged, never returned to the UI). | By design (code review) + Rust tests with fake local servers; Windows checks in `docs/COMPANION.md` §9 |
 | Sign-in tokens in URLs | Only the host of a page leaves the webview layer (UI, logs). Pasted sign-in links are validated (https + Anthropic hosts) and never logged. | Unit-tested logic (Rust test NOT RUN; UI mock tested) |
 | Dangerous navigation | Only `https:`, `http:`, `about:` and `blob:` navigations are allowed in instances; non-HTTPS popups are blocked; HTTPS external links open in the default browser except Google sign-in. | Not runtime-verified |
 | Local UI hardening | Production CSP blocks objects, base URL changes, form submissions and framing; React escapes instance names; names are length/control/bidi-format validated server-side. | CSP still needs release verification |
@@ -271,9 +272,18 @@ Added afterwards: `compat.rs` adapter (single fix point for unverified APIs), wi
 focus management and live region (each proven by a failing mutation), project-level consistency checks (versions, identifier, capability scope, features, CSP).
 Docs pass: `WebviewBuilder` / `NewWindowResponse` signatures verified against docs.rs 2.13.0; added `docs/API-VERIFICATION.md`, tests T15 (in-page Copy) and T16 (downloads).
 
-## 13. AI Companion (in progress)
+## 13. AI Companion
 
-A virtual-companion feature (friend, confidant, partner) with calls **only on the user's request** is being added in phases.
-Phase 1 is a pure core plus a data contract shared by Rust, Kotlin and TypeScript: `crates/ai-companion-core/`,
-`contract/companion/` and `src/companion/contract.ts`. Nothing is wired into the app or the UI yet.
-Status, default decisions and open questions: `docs/COMPANION.md`.
+A personal AI companion in its **own window** (Ctrl+Shift+C from the sidebar), independent of the sidebar: it has its own
+frontend entry (`companion.html`), its own styles and its own Tauri window; the sidebar loads no Companion code.
+
+* Several companions, four personalities (friendly, confidant, neutral; the affectionate one is reserved to adults and
+  stays closed while no age verification exists), customisable profile, conversations with history, controllable memory.
+* Written chat through an **OpenAI-compatible provider** (OpenAI, or Ollama on the same computer). Network calls are made
+  by Rust only; the API key is kept in the Windows Credential Manager; the user must consent to each provider host.
+* Cancelling a request really drops the HTTP connection, even when the provider does not answer.
+* A companion can be deleted with everything attached to it (conversations, memories, profile, and the provider key when
+  nobody else uses it), and the deletion resumes after an interruption.
+
+Architecture, data layout, decisions, tests and the Windows checks that remain: `docs/COMPANION.md`.
+Voice and calls (phases 4 and 5) are not started.

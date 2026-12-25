@@ -1,64 +1,1039 @@
 @use "tokens" as *;
 
-.companion { height:100%; min-height:0; display:flex; flex-direction:column; background:$bg; color:$text; user-select:text; }
-.companion-head { flex:none; display:flex; align-items:center; justify-content:space-between; padding:22px 28px; border-bottom:1px solid $line; background:$surface; }
-.companion-head>div { display:flex; align-items:center; gap:13px; }
-.companion-head h1,.companion-head p { margin:0; }
-.companion-head h1 { font-size:18px; }
-.companion-head p,.companion-note,.companion-footer { color:$muted; font-size:12px; }
-.companion-mark { display:grid; place-items:center; width:38px; height:38px; border-radius:13px; background:rgba($accent,.17); color:$accent; font-size:24px; }
-.companion-chat { flex:1; min-height:0; display:flex; flex-direction:column; align-items:center; justify-content:safe center; padding:24px; gap:20px; overflow-y:auto; }
-.companion-welcome { text-align:center; max-width:440px; }
-.companion-welcome h2 { margin:12px 0 6px; font-size:20px; }
-.companion-welcome p { margin:0; color:$muted; }
-.companion .avatar { width:62px; height:62px; margin:auto; display:grid; place-items:center; border-radius:50%; background:linear-gradient(145deg,#8c7aff,#dc91c7); color:white; font-size:25px; }
-.provider-needed { width:min(480px,100%); padding:16px; display:grid; gap:8px; border:1px solid $line-strong; border-radius:$radius; background:$surface; }
-.provider-needed span { color:$muted; }
-.provider-needed button { justify-self:start; margin-top:4px; }
-.composer { display:flex; width:min(560px,100%); gap:8px; }
-.companion-footer { flex:none; text-align:center; padding:10px; border-top:1px solid $line; }
-.companion-settings { flex:1; min-height:0; overflow:auto; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-content:start; gap:18px; padding:24px; }
-.companion-settings section { display:flex; flex-direction:column; gap:12px; padding:18px; background:$surface; border:1px solid $line; border-radius:$radius; }
-.companion-settings h2 { margin:0; font-size:16px; }
-.companion-settings label:not(.check) { display:grid; gap:5px; }
-.companion-settings .check { display:flex; align-items:center; gap:8px; }
-.companion-settings .check input { width:auto; }
-.companion-settings form { display:flex; gap:8px; }
-.memory-list { list-style:none; margin:0; padding:0; display:grid; gap:6px; }
-.memory-list li { display:flex; gap:6px; }
-.memory-list input { flex:1; }
-.delete-memory { color:$bad; }
-.clear-data { margin-top:auto; color:$bad; }
-// At 260 px (the sidebar column) the header must wrap: on one line it was 66 px wider than the screen.
-@media(max-width:700px) { .companion-settings { grid-template-columns:1fr; padding:12px; }.companion-head { padding:14px; flex-wrap:wrap; gap:10px; }.companion-head>div { min-width:0; } }
+// AI Companion window. Every selector starts with `.cp-` (checked by tests/companion-scss.test.mjs) so nothing
+// here can ever reach another page. Dark like AI Hub, warmed by one rose accent borrowed from the companion mark.
+$rose: #dc91c7;
+$rail: 232px;
+$msg: 14.5px;
 
-// Voice. Designed for the 260 px column first: everything stacks, nothing relies on width.
-.voice-notice { display:grid; gap:10px; padding:12px; border:1px solid rgba($accent,.45); border-radius:$radius-sm; background:rgba($accent,.08); }
-.voice-notice h3,.voice-panel h3 { margin:0; font-size:13px; }
-.voice-notice ul { margin:0; padding-left:18px; display:grid; gap:6px; }
-.voice-notice button { justify-self:start; }
-.voice-slider-head { display:flex; justify-content:space-between; gap:8px; }
-.voice-slider-head output { color:$muted; font-variant-numeric:tabular-nums; }
-.voice input[type="range"] { padding:0; border:0; background:transparent; accent-color:$accent; height:22px; }
-.companion-settings fieldset.voice-modes { margin:0; padding:0; border:0; display:grid; gap:10px; min-width:0; }
-.voice-modes legend { padding:0; margin-bottom:6px; }
-.companion-settings label.voice-choice { display:flex; align-items:flex-start; gap:8px; }
-.voice-choice input { width:auto; flex:none; margin:3px 0 0; padding:0; }
-.voice-choice small { display:block; color:$muted; font-size:12px; }
-.voice-buttons { display:flex; flex-wrap:wrap; gap:8px; }
-.voice-panel { width:min(480px,100%); box-sizing:border-box; display:grid; gap:10px; padding:16px; border:1px solid $line-strong; border-radius:$radius; background:$surface; }
-.voice-status,.voice-line,.voice-message { margin:0; }
-.voice-message { color:$warn; }
-.voice-line { display:grid; gap:2px; overflow-wrap:anywhere; }
-.voice-line b { color:$muted; font-size:12px; font-weight:600; }
-.voice-mic { margin:0; display:flex; align-items:center; gap:8px; color:$muted; font-size:12px; }
-.voice-mic[data-open="true"] { color:$text; font-weight:600; }
-.voice-dot { flex:none; width:9px; height:9px; border-radius:50%; background:$line-strong; }
-.voice-mic[data-open="true"] .voice-dot { background:$bad; box-shadow:0 0 0 3px rgba($bad,.25); }
-@media (prefers-reduced-motion:no-preference) { .voice-mic[data-open="true"] .voice-dot { animation:voice-pulse 1.4s ease-in-out infinite; } }
-@keyframes voice-pulse { 50% { box-shadow:0 0 0 6px rgba($bad,.05); } }
+.cp-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
 
-// Banners of the screen (profile, memory, voice). They had no style: confirmations and errors looked like stray text.
-.companion-error,.companion-notice { padding:10px 14px; border-bottom:1px solid; font-size:13px; }
-.companion-error { display:flex; flex-wrap:wrap; align-items:center; gap:8px; color:$bad; background:rgba($bad,.08); border-color:rgba($bad,.35); }
-.companion-notice { color:$ok; background:rgba($ok,.08); border-color:rgba($ok,.3); }
+// ---- elements the base leaves bare ---------------------------------------------------------------------------
+.cp-shell,
+.cp-welcome,
+.cp-boot,
+.cp-dialog,
+.cp-notices {
+  input[type="checkbox"],
+  input[type="radio"] {
+    width: auto;
+    padding: 0;
+    accent-color: $accent;
+  }
+
+  textarea {
+    width: 100%;
+    padding: 8px 10px;
+    font: inherit;
+    color: inherit;
+    background: $bg;
+    border: 1px solid $line-strong;
+    border-radius: $radius-sm;
+    resize: vertical;
+    user-select: text;
+
+    &:focus {
+      border-color: $accent;
+      outline: none;
+    }
+
+    &::placeholder {
+      color: $muted;
+    }
+  }
+
+  button.primary {
+    background: $accent;
+    border-color: $accent;
+    color: #fff;
+    font-weight: 600;
+
+    &:hover:not(:disabled) {
+      background: $accent;
+      filter: brightness(1.12);
+    }
+  }
+
+  button.link {
+    padding: 0;
+    border: 0;
+    background: none;
+    text-decoration: underline;
+  }
+
+  small {
+    font-weight: 400;
+  }
+}
+
+// ---- shell ------------------------------------------------------------------------------------------------------
+.cp-shell {
+  display: grid;
+  grid-template-columns: $rail minmax(0, 1fr);
+  height: 100%;
+  background: $bg;
+}
+
+.cp-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 18px 12px 14px;
+  background: $surface;
+  border-right: 1px solid $line;
+  overflow-y: auto;
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+}
+
+.cp-brand {
+  margin: 0 6px 12px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: $muted;
+}
+
+.cp-companions {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  button {
+    width: 100%;
+    justify-content: flex-start;
+    gap: 10px;
+    padding: 6px 8px;
+    border-color: transparent;
+
+    &.on {
+      background: $surface-2;
+      border-color: $line-strong;
+      box-shadow: inset 2px 0 0 $rose;
+    }
+  }
+
+  em {
+    margin-left: auto;
+    font-size: 10px;
+    font-style: normal;
+    color: $warn;
+  }
+}
+
+.cp-companion-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.cp-new {
+  justify-content: flex-start;
+  color: $muted;
+  border-style: dashed;
+  border-color: $line-strong;
+}
+
+.cp-rail-title {
+  margin: 16px 6px 2px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: $muted;
+}
+
+.cp-convs {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin-top: 4px;
+
+  li {
+    display: flex;
+    align-items: center;
+    border-radius: $radius-sm;
+
+    &.on {
+      background: $surface-2;
+    }
+  }
+
+  .cp-none {
+    padding: 6px;
+    font-size: 12px;
+  }
+}
+
+.cp-conv {
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  padding: 5px 8px;
+  border-color: transparent;
+  text-align: left;
+
+  small {
+    font-size: 11px;
+    color: $muted;
+  }
+}
+
+.cp-conv-title {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cp-conv-delete {
+  padding: 2px 7px;
+  border-color: transparent;
+  color: $muted;
+  opacity: 0;
+  transition: opacity $fast $ease;
+
+  li:hover &,
+  &:focus-visible {
+    opacity: 1;
+  }
+}
+
+.cp-confirm-inline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  font-size: 12px;
+
+  button {
+    padding: 2px 8px;
+  }
+}
+
+// ---- avatar --------------------------------------------------------------------------------------------------
+.cp-avatar {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  font-weight: 700;
+  color: #0b0b10;
+  background: linear-gradient(145deg, hue(78%, 72%), hue(68%, 55%));
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 6px 18px -8px hue(80%, 55%);
+}
+
+// ---- main column -----------------------------------------------------------------------------------------------
+.cp-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.cp-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 20px 28px 12px;
+}
+
+.cp-name {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.cp-meta {
+  margin: 2px 0 0;
+  color: $muted;
+}
+
+.cp-live {
+  color: $rose;
+  animation: cp-breathe 1.6s ease-in-out infinite;
+}
+
+.cp-tabs {
+  display: flex;
+  overflow-x: auto;
+  white-space: nowrap;
+  gap: 2px;
+  padding: 0 22px;
+  border-bottom: 1px solid $line;
+
+  button {
+    padding: 9px 12px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    color: $muted;
+
+    &:hover:not(:disabled) {
+      background: transparent;
+      color: $text;
+    }
+
+    &.on {
+      color: $text;
+      border-bottom-color: $rose;
+    }
+  }
+}
+
+.cp-pane {
+  flex: 1;
+  min-height: 0;
+  padding: 22px 28px 28px;
+  overflow-y: auto;
+
+  &:has(> .cp-chat) {
+    padding: 0;
+    overflow: hidden;
+  }
+}
+
+// ---- chat ---------------------------------------------------------------------------------------------------
+.cp-chat {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.cp-log {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+  padding: 22px 28px 8px;
+  overflow-y: auto;
+  user-select: text;
+}
+
+.cp-log-empty {
+  align-items: center;
+  justify-content: center;
+}
+
+.cp-empty {
+  max-width: 420px;
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.6;
+  text-align: center;
+  color: $muted;
+}
+
+.cp-msg {
+  display: flex;
+  gap: 10px;
+  max-width: 760px;
+
+  &.mine {
+    align-self: flex-end;
+    flex-direction: row-reverse;
+
+    .cp-msg-body {
+      padding: 9px 13px;
+      background: $surface-2;
+      border: 1px solid $line-strong;
+      border-radius: 14px 14px 4px 14px;
+    }
+  }
+
+  &.theirs .cp-avatar {
+    margin-top: 2px;
+  }
+
+  &[data-status="pending"].mine .cp-text {
+    opacity: 0.7;
+  }
+}
+
+.cp-msg-body {
+  min-width: 0;
+}
+
+.cp-text {
+  margin: 0;
+  font-size: $msg;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.cp-time {
+  display: block;
+  margin-top: 3px;
+  font-size: 11px;
+  color: $muted;
+}
+
+.cp-issue {
+  margin-top: 8px;
+  padding: 8px 10px;
+  font-size: 12.5px;
+  background: rgba($bad, 0.08);
+  border-left: 2px solid $bad;
+  border-radius: 0 6px 6px 0;
+
+  p {
+    margin: 0 0 6px;
+  }
+
+  .cp-msg[data-status="cancelled"] &,
+  .cp-msg[data-status="pending"] & {
+    background: rgba($warn, 0.08);
+    border-left-color: $warn;
+  }
+}
+
+.cp-dots {
+  display: inline-flex;
+  gap: 4px;
+  padding: 8px 0;
+
+  i {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: $rose;
+    animation: cp-bounce 1.2s ease-in-out infinite;
+
+    &:nth-child(2) {
+      animation-delay: 0.15s;
+    }
+
+    &:nth-child(3) {
+      animation-delay: 0.3s;
+    }
+  }
+}
+
+.cp-composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  padding: 12px 28px 20px;
+  border-top: 1px solid $line;
+
+  textarea {
+    flex: 1;
+    min-height: 42px;
+    max-height: 160px;
+    padding: 10px 12px;
+    font-size: $msg;
+    line-height: 1.45;
+    background: $surface;
+    border-radius: 14px;
+    resize: none;
+  }
+}
+
+.cp-composer-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+
+  button {
+    min-width: 88px;
+    padding: 9px 14px;
+    border-radius: 12px;
+  }
+}
+
+.cp-count {
+  font-size: 11px;
+  color: $warn;
+}
+
+.cp-gate {
+  margin: 0 28px 24px;
+  padding: 18px 20px;
+  background: $surface;
+  border: 1px solid $line-strong;
+  border-radius: 14px;
+
+  h3 {
+    margin: 0 0 6px;
+    font-size: 16px;
+  }
+
+  p {
+    margin: 0 0 12px;
+    color: $muted;
+    line-height: 1.5;
+  }
+}
+
+// ---- forms and settings ----------------------------------------------------------------------------------------
+.cp-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-width: 640px;
+}
+
+.cp-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+
+  > span,
+  > label,
+  > legend,
+  legend {
+    padding: 0;
+    font-size: 12px;
+    font-weight: 600;
+    color: $muted;
+  }
+}
+
+.cp-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.cp-check,
+.cp-switch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.cp-switch {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.cp-personalities {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.cp-personality {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 12px 14px;
+  background: $surface;
+  border: 1px solid $line-strong;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: border-color $fast $ease, background-color $fast $ease;
+
+  input {
+    position: absolute;
+    opacity: 0;
+  }
+
+  &:has(input:focus-visible) {
+    outline: 2px solid $accent;
+    outline-offset: 1px;
+  }
+
+  &:hover:not(.locked) {
+    border-color: $accent;
+  }
+
+  &.selected {
+    border-color: $rose;
+    background: rgba($rose, 0.07);
+  }
+
+  &.locked {
+    cursor: not-allowed;
+    opacity: 0.65;
+  }
+}
+
+.cp-personality-label {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.cp-personality-blurb {
+  font-size: 12px;
+  line-height: 1.4;
+  color: $muted;
+}
+
+.cp-personality-lock {
+  margin-top: 4px;
+  font-size: 11.5px;
+  color: $warn;
+}
+
+.cp-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+
+  .toggle {
+    padding: 4px 11px;
+    border-radius: 999px;
+
+    &.on {
+      color: #fff;
+      background: rgba($accent, 0.3);
+      border-color: $accent;
+    }
+  }
+}
+
+.cp-segments {
+  display: inline-flex;
+  overflow: hidden;
+  border: 1px solid $line-strong;
+  border-radius: $radius-sm;
+  width: fit-content;
+
+  label {
+    position: relative;
+    padding: 6px 14px;
+    font-size: 13px;
+    cursor: pointer;
+
+    + label {
+      border-left: 1px solid $line-strong;
+    }
+
+    input {
+      position: absolute;
+      opacity: 0;
+    }
+
+    &.on {
+      background: rgba($accent, 0.3);
+    }
+
+    &.locked {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    &:has(input:focus-visible) {
+      outline: 2px solid $accent;
+      outline-offset: -2px;
+    }
+  }
+}
+
+.cp-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 4px 2px 10px;
+    background: $surface-2;
+    border: 1px solid $line-strong;
+    border-radius: 999px;
+    font-size: 12.5px;
+
+    button {
+      padding: 0 6px;
+      border: 0;
+      color: $muted;
+    }
+  }
+}
+
+.cp-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.cp-muted {
+  color: $muted;
+  line-height: 1.5;
+}
+
+.cp-banner {
+  margin: 0;
+  padding: 9px 12px;
+  font-size: 13px;
+  line-height: 1.45;
+  border-radius: $radius-sm;
+  border: 1px solid transparent;
+
+  &.bad {
+    color: #ffb4b4;
+    background: rgba($bad, 0.1);
+    border-color: rgba($bad, 0.35);
+  }
+
+  &.ok {
+    color: #a9f0cf;
+    background: rgba($ok, 0.1);
+    border-color: rgba($ok, 0.3);
+  }
+
+  &.warn {
+    color: #f7d9a0;
+    background: rgba($warn, 0.1);
+    border-color: rgba($warn, 0.3);
+  }
+}
+
+.cp-notices {
+  position: fixed;
+  top: 10px;
+  left: 50%;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(640px, 92vw);
+  padding: 8px 12px;
+  transform: translateX(-50%);
+  background: $surface-2;
+  border: 1px solid $warn;
+  border-radius: $radius;
+
+  p {
+    margin: 0;
+    font-size: 12.5px;
+  }
+}
+
+.cp-block {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 640px;
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  background: $surface;
+  border: 1px solid $line;
+  border-radius: 12px;
+
+  h3 {
+    margin: 0;
+    font-size: 14px;
+  }
+
+  p {
+    margin: 0;
+  }
+
+  &.danger-zone {
+    border-color: rgba($bad, 0.3);
+  }
+}
+
+.cp-confirm {
+  margin: 0;
+  padding: 8px 10px;
+  background: rgba($warn, 0.08);
+  border-radius: $radius-sm;
+  line-height: 1.8;
+}
+
+.cp-presets {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.cp-memory,
+.cp-provider,
+.cp-data {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 680px;
+
+  p {
+    margin: 0;
+  }
+}
+
+.cp-add {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr) auto;
+  gap: 8px;
+}
+
+.cp-memories {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: grid;
+    grid-template-columns: 150px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+  }
+}
+
+.cp-kind {
+  font-size: 11.5px;
+  color: $muted;
+}
+
+.cp-list {
+  margin: 8px 0;
+  padding-left: 18px;
+  line-height: 1.7;
+}
+
+// ---- dialog, welcome, boot -------------------------------------------------------------------------------------
+.cp-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.62);
+}
+
+.cp-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(540px, 100%);
+  max-height: 92vh;
+  padding: 22px;
+  overflow-y: auto;
+  background: $surface;
+  border: 1px solid $line-strong;
+  border-radius: 16px;
+  box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.8);
+  user-select: text;
+
+  h2 {
+    margin: 0;
+    font-size: 18px;
+  }
+
+  p {
+    margin: 0;
+    line-height: 1.5;
+  }
+
+  &:focus {
+    outline: none;
+  }
+}
+
+.cp-welcome {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  padding: 32px;
+  overflow-y: auto;
+
+  h1 {
+    margin: 0 0 10px;
+    font-size: 28px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+
+  p {
+    margin: 0 0 22px;
+    color: $muted;
+    line-height: 1.6;
+  }
+}
+
+.cp-welcome-card {
+  width: min(620px, 100%);
+}
+
+.cp-boot {
+  display: grid;
+  place-content: center;
+  gap: 8px;
+  height: 100%;
+  text-align: center;
+  color: $muted;
+
+  h1 {
+    margin: 0;
+    font-size: 16px;
+    color: $text;
+  }
+}
+
+@keyframes cp-bounce {
+  0%,
+  60%,
+  100% {
+    opacity: 0.35;
+    transform: translateY(0);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes cp-breathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cp-dots i,
+  .cp-live {
+    animation: none;
+  }
+}
+
+@media (max-width: 820px) {
+  .cp-shell {
+    grid-template-columns: 200px minmax(0, 1fr);
+  }
+
+  .cp-add,
+  .cp-memories li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  .cp-personalities,
+  .cp-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+// Voice settings and conversation live inside the isolated Companion window.
+.cp-voice-pane {
+  max-width: 760px;
+  margin: 0 auto;
+
+  .voice,
+  .voice-panel {
+    display: grid;
+    gap: 14px;
+    padding: 18px;
+    color: $text;
+    background: $surface;
+    border: 1px solid $line;
+    border-radius: $radius;
+  }
+
+  .voice h2,
+  .voice-panel h3 {
+    margin: 0;
+    font-size: 19px;
+  }
+
+  .voice label:not(.voice-choice),
+  .voice-slider-head {
+    display: grid;
+    gap: 7px;
+  }
+
+  .voice-slider-head {
+    grid-template-columns: 1fr auto;
+    align-items: center;
+  }
+
+  .voice .hint,
+  .voice-message {
+    margin: 0;
+    color: $muted;
+    line-height: 1.5;
+  }
+
+  .voice-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .voice-notice {
+    padding: 14px;
+    background: $bg;
+    border: 1px solid $line;
+    border-radius: $radius-sm;
+  }
+
+  .voice-notice h3 {
+    margin-top: 0;
+  }
+
+  .voice-modes {
+    display: grid;
+    gap: 10px;
+    border: 1px solid $line;
+    border-radius: $radius-sm;
+  }
+
+  .voice-choice {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    padding: 8px 0;
+  }
+
+  .voice-choice small {
+    display: block;
+    margin-top: 3px;
+    color: $muted;
+  }
+
+  .voice-status,
+  .voice-mic,
+  .voice-line {
+    margin: 0;
+    padding: 10px 12px;
+    background: $bg;
+    border-radius: $radius-sm;
+  }
+
+  .voice-line b {
+    display: block;
+    margin-bottom: 4px;
+  }
+}

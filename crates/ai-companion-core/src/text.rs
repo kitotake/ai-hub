@@ -64,6 +64,47 @@ pub fn clean_text(raw: &str) -> String {
     out
 }
 
+/// Comme [`clean_text`], mais conserve les retours à la ligne et l'indentation relative : un message de conversation
+/// peut contenir du code ou une liste. Chaque ligne est nettoyée ; l'indentation commune est retirée (une tabulation
+/// vaut 4 espaces, au plus 16 espaces d'indentation restent) ; les lignes vides en tête et en queue disparaissent ;
+/// une suite de lignes vides est réduite à une seule.
+pub fn clean_multiline(raw: &str) -> String {
+    let unified = raw.replace("\r\n", "\n");
+    let mut lines: Vec<(usize, String)> = Vec::new();
+    for segment in unified.split(['\n', '\r', '\u{0085}', '\u{2028}', '\u{2029}']) {
+        let indent: usize = segment
+            .chars()
+            .take_while(|c| matches!(c, ' ' | '\t'))
+            .map(|c| if c == '\t' { 4 } else { 1 })
+            .sum();
+        let text = clean_text(segment);
+        if text.is_empty() && lines.last().is_none_or(|(_, l)| l.is_empty()) {
+            continue;
+        }
+        lines.push((indent, text));
+    }
+    while lines.last().is_some_and(|(_, l)| l.is_empty()) {
+        lines.pop();
+    }
+    let common = lines
+        .iter()
+        .filter(|(_, l)| !l.is_empty())
+        .map(|(i, _)| *i)
+        .min()
+        .unwrap_or(0);
+    lines
+        .into_iter()
+        .map(|(indent, text)| {
+            if text.is_empty() {
+                text
+            } else {
+                format!("{}{text}", " ".repeat((indent - common).min(16)))
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 /// Longueur en points de code Unicode (et non en octets ni en unités UTF-16).
 pub fn char_count(text: &str) -> usize {
     text.chars().count()
@@ -113,5 +154,32 @@ mod tests {
     #[test]
     fn counts_code_points() {
         assert_eq!(char_count("é😀"), 2);
+    }
+}
+
+#[cfg(test)]
+mod multiline_tests {
+    use super::clean_multiline;
+
+    #[test]
+    fn multiline_keeps_lines_and_relative_indentation() {
+        assert_eq!(
+            clean_multiline("def f():\r\n    return 1\r\n"),
+            "def f():\n    return 1"
+        );
+        assert_eq!(clean_multiline("    a\n      b"), "a\n  b");
+        assert_eq!(clean_multiline("\ta\n\t\tb"), "a\n    b");
+    }
+
+    #[test]
+    fn multiline_collapses_blank_runs_and_trims_edges() {
+        assert_eq!(clean_multiline("\n\n  \nx\n\n\n\ny\n\n"), "x\n\ny");
+        assert_eq!(clean_multiline(" \n\t "), "");
+    }
+
+    #[test]
+    fn multiline_removes_controls_and_hidden_characters() {
+        assert_eq!(clean_multiline("a\u{7}b\u{200B}c\u{E0041}d"), "abcd");
+        assert_eq!(clean_multiline("l1\u{2028}l2"), "l1\nl2");
     }
 }

@@ -1,0 +1,18 @@
+[package]
+name = "ai-companion-runtime"
+version = "0.0.2"
+edition = "2021"
+description = "Exécution d'AI Companion : client d'un fournisseur « compatible OpenAI » (OpenAI, Ollama), délais, annulation réelle des requêtes et orchestration de l'envoi d'un message. Sans Tauri."
+publish = false
+
+[dependencies]
+ai-companion-core = { path = "../ai-companion-core" }
+ai-companion-store = { path = "../ai-companion-store" }
+# TLS : `native-tls` = Schannel sous Windows (magasin de certificats du système, y compris ceux d'entreprise) ;
+# aucune bibliothèque cryptographique supplémentaire à embarquer. Pas de redirections, pas de HTTP/2 : voir openai.rs.
+reqwest = { version = "0.13", default-features = false, features = ["json", "native-tls"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt", "macros", "time", "sync"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync", "net", "io-util"] }

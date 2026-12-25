@@ -10,6 +10,8 @@ const names = [
   "availability-invalid.json",
   "memory-state.json",
   "profiles.json",
+  "conversation-cases.json",
+  "openai-wire-cases.json",
   "voice-settings.json",
   "voice-selection.json",
   "voice-transitions.json",

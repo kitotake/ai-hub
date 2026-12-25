@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { api } from "../api";
+import { companionApi } from "../companion/api";
 import { LIMITS, type VoiceChoice, type VoiceDescriptor, type VoiceSettings } from "../companion/contract";
 import { CONVERSATION_LANGUAGE, speak, type SpeechJob } from "../companion/speech";
 import { useSpeechCapabilities } from "../companion/useVoice";
@@ -78,7 +78,7 @@ export function VoiceSettingsSection({ name, saved, busy, onSave }: Props) {
   // The core picks the voice (saved, automatic or replacement); the screen only shows what it decided.
   useEffect(() => {
     let current = true;
-    api
+    companionApi
       .chooseVoice(draft, capabilities, CONVERSATION_LANGUAGE)
       .then((picked) => current && setChoice(picked))
       .catch(() => current && setChoice(null));
@@ -204,6 +204,15 @@ export function VoiceSettingsSection({ name, saved, busy, onSave }: Props) {
             max={LIMITS.voice_volume_max_percent}
             onChange={(volume_percent) => setDraft({ ...draft, volume_percent })}
           />
+
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={draft.read_replies_aloud}
+              onChange={(event) => setDraft({ ...draft, read_replies_aloud: event.target.checked })}
+            />
+            Lire à voix haute les réponses dans la discussion écrite
+          </label>
 
           <fieldset className="voice-modes">
             <legend>Prise de parole</legend>

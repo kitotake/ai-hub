@@ -1,34 +1,203 @@
-# AI Companion — le noyau, son contrat et la voix
+# AI Companion — noyau, stockage, fournisseur d'IA, fenêtre et interface (phases 1 à 3)
 
-Ce document décrit ce qui existe, ce qui a été décidé par défaut, et ce qui reste à faire. Il complète le cahier
-des charges (v1.1) ; il ne le remplace pas.
+Ce document décrit ce qui existe, comment c'est construit, ce qui a été vérifié et ce qui reste à vérifier. Il
+complète le cahier des charges (v1.1) ; il ne le remplace pas.
 
-Les sections 1 à 7 décrivent la **phase 1** (le noyau et son contrat) telle qu'elle a été livrée. La section 8
-décrit la **phase 4** (conversations vocales et choix des voix). Les phases 2 et 3 (personnalités, écran, mémoire)
-ont été faites séparément (commit `9911d43`) : ce document ne les décrit pas, et les mentions « pas commencé » ou
-« aucune commande Tauri » des sections 1 et 7 datent d'avant.
+## 1. État par phase
 
-## 1. Périmètre de cette phase
-
-Un **noyau pur** : de la logique sans réseau, sans disque, sans horloge, sans Tauri ni Android, avec le contrat
-de données qui la relie à Rust, Kotlin et TypeScript.
-
-| Composant du cahier des charges | État | Où |
+| Phase | Contenu | État |
 |---|---|---|
-| Call Manager (appels à la demande) | états et règles faits | `crates/ai-companion-core/src/call.rs`, miroir Kotlin `CallMachine.kt` |
-| Planification des disponibilités | fait | `availability.rs`, miroir `Availability.kt` |
-| Companion Engine : profil, personnalités | profil et consignes système faits | `profile.rs`, `prompt.rs` (Kotlin : `CompanionProfile.kt`) |
-| Memory Manager | fait côté Rust | `memory.rs` (Kotlin : avec l'écran de mémoire) |
-| Privacy Manager | règles d'âge et de mémoire faites | `profile.rs`, `memory.rs` |
-| Voice Engine | fait en phase 4 : noyau, persistance, écrans | section 8 |
-| Companion UI | écrans de profil et de mémoire faits (phases 2 et 3) ; **pas de discussion écrite** | `src/components/Companion.tsx` |
-| AI Provider Adapter | **pas commencé** ; `companion_reply` est son point d'accroche | `src-tauri/src/companion.rs` |
+| 1 | Architecture et noyau pur (profil, personnalités, mémoire, appels, disponibilités, contrat Rust/Kotlin/TypeScript) | **Fait** |
+| 2 | Personnalités, création et personnalisation, **conversation écrite réelle**, fournisseur d'IA, historique | **Fait** (code et tests) ; vérifications Windows à exécuter (§9) |
+| 3 | Mémoire personnalisée : stockage natif, consultation/modification/suppression, activation, **injection réelle**, protection des données | **Fait** (code et tests) ; vérifications Windows à exécuter (§9) |
+| 4 | Conversations vocales et choix des voix | Non commencé |
+| 5 | Appels à la demande | Règles et états dans le noyau (`call.rs`) ; aucun appel réel |
+| 6 | Tests, sécurité, publication | Tests et gardes-fous en place pour 2 et 3 ; revue juridique et vérification d'âge à faire (§8) |
 
-Hors périmètre de la phase 1, volontairement (la persistance, les écrans et la voix sont arrivés ensuite) : aucune commande Tauri, aucun écran, aucun appel audio réel, aucune notification
-du système, aucun appel à un fournisseur d'IA, aucune écriture sur disque. `src-tauri` ne dépend pas encore du
-nouveau crate.
+Hors MVP, volontairement non implémentés : fournisseur Anthropic, streaming des réponses, chiffrement au repos, export des
+données, souvenirs suggérés par l'IA, miroir Android de la conversation.
 
-## 2. Décisions prises par défaut (à confirmer)
+## 2. Architecture
+
+```
+Companion (React, companion.html)         fenêtre Tauri « companion », indépendante de la fenêtre principale
+  └─ src/companion/api.ts                  invoke(...) : 31 commandes, erreurs = codes courts
+      └─ src-tauri/src/companion.rs        colle mince : commandes async, aucun accès réseau ni disque direct
+          ├─ ai-companion-store            disque : compagnons, historique, profils fournisseur, suppression
+          ├─ ai-companion-runtime          réseau : client OpenAI/Ollama, délais, annulation réelle, envoi
+          └─ ai-companion-core             règles pures : profil, prompt, mémoire, conversation, format des échanges
+```
+
+| Crate / fichier | Rôle | Tests |
+|---|---|---|
+| `crates/ai-companion-core` | règles pures (sans disque ni réseau) ; `conversation.rs` (messages, contexte borné), `wire_openai.rs` (format des échanges), `prompt.rs` (consigne système, souvenirs autorisés seulement) | 84 (dont conformance sur `contract/companion/*.json`) |
+| `crates/ai-companion-store` | `Repository` : un fichier par compagnon, `meta.json` (index, profils fournisseur, suppressions en attente), historique à part, suppression complète et reprise ; trait `SecretStore` | 43 |
+| `crates/ai-companion-runtime` | `OpenAiCompatible` (reqwest, TLS natif), `Inflight` (annulation), `ReplyEngine` (envoi) | 38 |
+| `src-tauri/src/companion.rs` | commandes Tauri (traduction en codes d'erreur) | 20 (dont 4 tests d'IPC de bout en bout) |
+| `src-tauri/src/companion_window.rs` | création de la fenêtre, annulation à la fermeture | — (Windows, §9) |
+| `src-tauri/src/credentials.rs` | Gestionnaire d'identification de Windows (`keyring`) ; hors Windows : aucun coffre | compilé contre l'API réelle de `keyring` (Linux), exécution : §9 |
+| `src/companion/**`, `companion.html`, `src/styles/_companion.scss` | interface (chat, profil, mémoire, fournisseur, données) | 26 tests d'interface + 1 test réel (§9) |
+
+**Dispositions sur disque** (`<données de l'application>/companions/`) :
+
+```
+<id>.json                          profil + souvenirs (format historique, inchangé)
+meta.json                          compagnon actif, ordre, profils fournisseur, liaisons, suppressions en attente
+conversations/<id>/<conv>.json     historique, séparé du profil et des souvenirs
+trash/<id>-<nonce>/                données en cours de suppression
+```
+
+Aucun fichier `.bak` n'est créé pour ces données : une suppression ne laisse aucune copie récupérable par l'application.
+
+## 3. Fournisseurs d'IA et clés d'API
+
+* Un seul adaptateur, « compatible OpenAI » : `POST {adresse}/chat/completions`. Il couvre OpenAI et Ollama (adresse
+  `http://localhost:11434/v1`, sans clé). L'utilisateur saisit lui-même le modèle : aucun identifiant de modèle n'est codé en dur.
+* **Les appels réseau ne se font qu'en Rust.** La CSP du webview n'autorise que l'IPC (`connect-src ipc:`).
+* Adresse : HTTPS partout ; HTTP en clair **seulement** vers cet ordinateur (`localhost`, `127.0.0.0/8`, `::1`) ; ni identifiants,
+  ni paramètres, ni fragment dans l'adresse. **Aucune redirection n'est suivie** (la clé ne part jamais vers un autre hôte).
+* Délais : connexion 10 s, total 120 s, plus une enveloppe de secours ; réponse bornée à 1 Mo ; réponse du fournisseur traitée
+  comme donnée non fiable (nettoyée, tronquée à 16 000 caractères, affichée en texte brut).
+* **Clé d'API** : saisie dans l'interface, rangée dans le Gestionnaire d'identification de Windows (`ai-hub.companion` /
+  `provider-<id>`), jamais écrite dans un fichier, jamais renvoyée à l'interface (seul `has_key` sort), jamais dans une erreur
+  ni un journal (type `Secret` sans `Debug`, détails d'erreur expurgés). Hors Windows, aucune clé ne peut être enregistrée.
+* **Consentement** : rien n'est envoyé tant que l'utilisateur n'a pas autorisé l'hôte du fournisseur ; changer d'hôte retire
+  le consentement.
+* Profils fournisseur **partagés** entre compagnons, avec comptage des références (§6).
+* **TLS** : `native-tls` (Schannel sous Windows) : magasin de certificats du système (y compris ceux d'entreprise), aucune
+  bibliothèque cryptographique à embarquer. Sous Linux (CI), OpenSSL.
+
+## 4. Envoi d'un message, personnalités, historique, mémoire
+
+Ordre garanti par `ReplyEngine::send` : contrôles sans effet (compagnon, profil, fournisseur, consentement, clé, texte) →
+message de l'utilisateur **écrit avant** l'appel réseau → consigne système reconstruite (profil + souvenirs **autorisés**) →
+appel abandonnable → réponse écrite (ou échec, ou annulation) de façon atomique. Un échec de contrôle n'écrit rien : le texte
+reste dans la zone de saisie.
+
+* **Personnalités** : amicale, confidente, neutre ouvertes ; **affectueuse** (et romantique) réservées aux adultes : refusées
+  par `current_age_status()` (toujours « inconnu » tant qu'aucune vérification d'âge n'existe), à la création, à
+  l'enregistrement et à l'envoi. L'interface les affiche fermées, avec la raison, sans contournement.
+* **Historique** : un fichier par conversation, 2 000 messages au plus, 100 conversations par compagnon ; contexte envoyé borné
+  (40 messages, 24 000 caractères, consigne comprise) ; **la consigne système n'est jamais enregistrée**.
+* **Mémoire** : désactivée par défaut ; injectée **seulement** si activée **et** dans une catégorie autorisée ; un souvenir
+  supprimé ou modifié est aussitôt absent/remplacé à l'envoi suivant ; jamais de croisement entre compagnons.
+* Un message resté « en attente » après un arrêt brutal est signalé « Envoi interrompu » et renvoyable sans doublon.
+
+## 5. Annulation réelle
+
+Annuler = **abandonner la tâche qui tient la requête HTTP** : la connexion se ferme, même si le fournisseur ne répond pas.
+Une requête par compagnon (`Busy` sinon) ; `cancel_companion_reply` rend la main en moins d'une seconde. L'issue
+(réponse/échec/annulation) est engagée sous le verrou du registre : une réponse et une annulation simultanées ne produisent
+jamais deux issues. Annulation automatique : fermeture de la fenêtre Companion, rechargement de sa page, suppression du
+compagnon, fermeture d'AI Hub. Limite : une résolution DNS bloquante finit seule dans un thread système.
+
+## 6. Données personnelles et suppression
+
+* Tout reste sur l'ordinateur ; seuls partent vers le fournisseur choisi, après consentement : les derniers messages, le profil
+  et, si la mémoire est activée, les souvenirs autorisés.
+* **Suppression d'un compagnon** (nom à saisir, vérifié aussi côté Rust) : engagement atomique dans `meta.json` → corbeille
+  (renommage atomique) → clés devenues inutiles effacées → purge → contrôle (aucun chemin ni contenu de `meta.json` ne
+  mentionne plus l'identifiant). Interrompue à n'importe quelle étape, elle **reprend au démarrage** (`recover_pending`).
+  Une réponse qui arrive après la suppression n'écrit rien. Un échec d'effacement de clé n'est **jamais silencieux** : il est
+  conservé, retenté et signalé.
+* **Clé et profil fournisseur** : supprimés avec le dernier compagnon qui les utilise ; conservés (et signalés) s'ils servent
+  encore. « Tout supprimer » efface tous les compagnons, profils fournisseur et clés.
+* **Limites assumées** : l'effacement physique n'est pas garanti sur SSD ; les sauvegardes de Windows ou d'un antivirus
+  échappent à l'application ; les messages déjà envoyés à un fournisseur ne peuvent pas être rappelés. L'interface le dit.
+* Aucun `localStorage`, `sessionStorage`, IndexedDB ni cookie ; aucun identifiant dans l'adresse de la page (testé).
+* **Chiffrement au repos et export** : prévus par l'architecture (fichiers par compagnon, `SecretStore`), **non implémentés**.
+* La conformité au RGPD n'est **pas** acquise : elle demande une analyse juridique (§8).
+
+## 7. Protection de la sidebar d'AI Hub
+
+La sidebar doit rester identique. Garde-fous, tous dans `npm run verify` / `npm run test:ui` :
+
+1. **Entrée frontend séparée** : `companion.html` ; la sidebar (`index.html`) ne charge aucun code ni style de Companion
+   (`tests/sidebar-bundle.test.mjs` le vérifie sur le vrai build de production).
+2. **Fichiers gelés** (`scripts/check-sidebar-frozen.mjs`, empreintes dans `scripts/sidebar-frozen.json`) : composants, styles,
+   hooks, `main.tsx`, `index.html`, capacités Tauri. Deux fichiers partagés seulement (`App.tsx`, `main.scss`) ont une
+   retouche bornée, épinglée par empreinte.
+3. **Fonctions natives gelées** : `layout`, `geometry`, `current_sidebar`, `remember_window_size`, `sidebar_width` et le bloc
+   de création de la fenêtre principale ; le CSS compilé de la sidebar est identique à la référence.
+4. **Instantané de rendu** (`tests/ui/sidebar-frozen.test.mjs`, 8 états) : DOM et styles calculés identiques à la référence prise
+   **avant** le projet sur le code d'origine. Ne jamais le régénérer pour « faire passer » un écart : en cas de changement de
+   version de Chromium qui modifierait seulement la sérialisation, régénérer **depuis le commit d'origine**
+   (`b40cc11`) avec `UPDATE_SIDEBAR_BASELINE=1`.
+5. La fenêtre Companion a son propre libellé (`companion`), n'entre jamais dans `layout()` et n'écrit pas `state.json`.
+
+**Aucun bouton Companion n'est ajouté à la sidebar** : le point d'entrée est Ctrl+Maj+C (limite connue : il ne fonctionne que
+lorsque le focus est dans la sidebar, les raccourcis ne traversant pas les webviews).
+
+**Sécurité des commandes** : les pages distantes (claude.ai, chatgpt.com…) ne peuvent appeler aucune commande Companion
+(Tauri 2.13 : sans « application manifest », les commandes de l'application sont réservées aux origines locales ; vérifié dans
+`webview/mod.rs` et par `a_provider_website_can_not_call_the_companion_commands`).
+
+## 8. Décisions et points ouverts
+
+| Sujet | État |
+|---|---|
+| Vérification d'âge | **À décider.** Mode « non adulte » par défaut : personnalité affectueuse et attachement élevé fermés, sans contournement. Options : déclaration (faible), signal de la plateforme, service tiers. |
+| RGPD / information sur l'IA | **Non analysé juridiquement.** |
+| Point d'entrée de la fenêtre | Ctrl+Maj+C conservé ; zone de notification ou menu possibles plus tard. |
+| Chiffrement au repos, export | Hors MVP. |
+| Fournisseur Anthropic, streaming | Hors MVP. |
+
+## 9. Tests et vérifications
+
+**Commandes** (depuis la racine du dépôt) :
+
+```
+npm run verify                         # contrats, sidebar gelée, verrous, TypeScript, ESLint, 65 tests JS
+npm run build                          # deux pages : index.html (sidebar) et companion.html
+npm run test:ui                        # Chromium : 38 tests existants + 8 instantanés de sidebar + 26 tests Companion
+cargo test --manifest-path crates/ai-companion-core/Cargo.toml --locked       # idem store, runtime, ai-hub-logic
+cargo test --manifest-path src-tauri/Cargo.toml                                # dont les tests d'IPC (hors CI)
+```
+
+**Test réel de bout en bout (opt-in)** : la vraie interface contre le vrai backend Rust, à travers l'IPC de Tauri, avec un faux
+fournisseur local.
+
+```
+cargo test --manifest-path src-tauri/Cargo.toml --no-run       # affiche le chemin du binaire de test
+REAL_BACKEND_BIN=<chemin du binaire> npm run test:real
+```
+
+**Résultats obtenus dans l'environnement de développement (Linux, sans Windows)** : voir le rapport de livraison ; tous passent :
+core 84, store 43, runtime 38, ai-hub-logic 29, src-tauri 20 (+1 pont ignoré), JavaScript 65, interface 72 (+1 test réel
+opt-in : réussi), build de production, clippy `-D warnings` et rustfmt sur tous les crates.
+
+**Non exécuté (Windows requis) — à faire avant publication :**
+
+| # | Vérification |
+|---|---|
+| T-C1 | Ctrl+Maj+C ouvre la fenêtre Companion ; une seconde fois, elle revient au premier plan ; fermer AI Hub la ferme et le processus se termine. |
+| T-C2 | Sidebar mesurée à 260 px (68 px réduite), contenu du fournisseur sur le reste, fenêtre Companion ouverte puis fermée ; redimensionnement, maximisation, changement de DPI ; couleurs et polices identiques à des captures prises avant (README T6). |
+| T-C3 | Enregistrer une clé : l'entrée apparaît dans le Gestionnaire d'identification (`ai-hub.companion`), disparaît avec « Supprimer la clé ». |
+| T-C4 | Conversation réelle avec Ollama local, puis avec OpenAI (clé réelle). |
+| T-C5 | Annulation avec un écouteur muet (PowerShell `TcpListener`) : `netstat -ano` montre la connexion disparaître ≤ 1 s après « Annuler » ; fermer l'application pendant une requête bloquée termine le processus en ≤ 3 s. |
+| T-C6 | Suppression d'un compagnon : explorateur de fichiers et `cmdkey /list` sans trace ; un fichier verrouillé est signalé puis la suppression se termine au démarrage suivant. |
+| T-C7 | Fermer et rouvrir AI Hub : compagnons, historique et consentement conservés. |
+| T-C8 | Appel d'une commande Companion depuis une page de fournisseur (console du webview) : refusé. |
+| T-C9 | Ouverture de `companion.html` en production (`npm run tauri build`) : page, styles et IPC. |
+| T-C10 | Mémoire activée/désactivée observée dans les requêtes reçues par un faux serveur local. |
+
+## 10. Limites connues
+
+* Le code propre à Windows (`credentials.rs` côté Windows, création de la fenêtre WebView2) est compilé et relu mais **pas
+  exécuté** ici ; le job CI `tauri-windows` le compile.
+* `cargo test` du crate Tauri n'est pas lancé en CI (politique existante du dépôt) : les tests de stockage, d'annulation et de
+  suppression vivent donc dans les crates `store` et `runtime`, qui, eux, tournent en CI.
+* Les tests d'interface par défaut utilisent un faux backend en mémoire (`tests/ui/mock-companion.ts`) : ils prouvent le
+  comportement de l'interface, pas celui de Rust ; le test réel opt-in ferme cet écart.
+* L'instantané de la sidebar dépend de la sérialisation des styles calculés de Chromium (voir §7.4).
+
+---
+
+## Annexe — Phase 1 : décisions par défaut, règles de sécurité et contrat
+
+(Texte de la phase 1, conservé ; les décisions « à confirmer » du §A.1 ont été reprises ou remplacées par le §8 ci-dessus.)
+
+### A.1 Décisions prises par défaut en phase 1
 
 Le cahier des charges laisse ces points ouverts. Les valeurs ci-dessous sont des choix prudents, faciles à changer
 (chacun est un test et un fichier de contrat).
@@ -52,7 +221,7 @@ Le cahier des charges laisse ces points ouverts. Les valeurs ci-dessous sont des
    `connect-src ipc:` reste). AI Hub n'a aujourd'hui aucune intégration d'API : il ouvre les sites des fournisseurs.
    Ce changement contredit le principe « aucun code réseau » du README et doit être assumé comme tel.
 
-## 3. Règles de sécurité : où elles sont garanties
+### A.2 Règles de sécurité : où elles sont garanties
 
 | Règle du cahier des charges | Garantie | Preuve |
 |---|---|---|
@@ -68,12 +237,12 @@ Le noyau réduit le risque, il ne le supprime pas : un modèle de langage reste 
 `prompt.rs` sont une **première proposition à relire**. Les conversations intimes relèvent du RGPD et de
 l'obligation d'informer qu'on parle à une IA : à faire relire par un juriste avant toute publication.
 
-## 4. Le contrat partagé
+### A.3 Le contrat partagé
 
 `contract/companion/*.json` fixe les noms, les limites et le comportement. Les mêmes fichiers sont rejoués par :
 
 * Rust : `crates/ai-companion-core/tests/conformance.rs` (Rust est l'implémentation de référence) ;
-* Kotlin : `android/app/src/test/java/dev/aihub/android/core/companion/` (la voix n'y est pas encore reprise : exemption déclarée) ;
+* Kotlin : `android/app/src/test/java/dev/aihub/android/core/companion/` ;
 * TypeScript : `tests/companion-contract.test.ts`, sur les types de `src/companion/contract.ts`.
 
 `npm run check:companion` vérifie que chaque fichier est valide, décrit, et rejoué par chaque langage concerné
@@ -84,172 +253,18 @@ Les valeurs attendues de `availability-cases.json`, `call-transitions.json`, `te
 vient de `datetime`). Dans les tests Kotlin, le jour de la semaine est aussi comparé à `java.time` sur chaque jour
 de 2000 à 2999.
 
-Les valeurs attendues des fichiers de la voix (`voice-settings.json`, `voice-selection.json`,
-`voice-transitions.json`, `speakable-cases.json`) ont été produites de la même façon (section 8.5).
-
 **Ajouter une valeur ou un cas** : modifier le fichier de contrat, puis chaque langage ; le test du langage oublié
 échoue. **Changer un comportement** : même chose. Ne jamais ajuster un fichier pour faire passer un test sans
 comprendre lequel des deux a raison.
 
-## 5. Lancer les tests
+## Voix (phase 4)
 
-```bash
-# Rust (noyau + conformance)
-cargo test --manifest-path crates/ai-companion-core/Cargo.toml --locked
+Les réglages vocaux et la conversation vocale sont intégrés à la fenêtre Companion, avec les onglets Profil,
+Mémoire, Fournisseur IA et Données. Les réglages sont conservés avec le compagnon et les anciens fichiers utilisent
+des valeurs prudentes par défaut. Une transcription vocale passe par le même moteur de réponse et le même historique
+que la discussion écrite ; le moteur reçoit un prompt adapté à l'oral.
 
-# TypeScript + gardes-fous du dépôt
-npm run verify
-
-# Interface (Playwright ; CHROMIUM_PATH si le navigateur n'est pas celui que Playwright installe)
-npm run test:ui
-
-# Kotlin : les tests tournent dans le workflow « Android APK » (ou ./gradlew testDebugUnitTest dans android/)
-
-# Côté natif (la CI ne lance pas ces tests, voir 8.5) :
-cargo test --manifest-path src-tauri/Cargo.toml
-```
-
-## 6. Ce qui a réellement été exécuté
-
-À la création de cette phase, dans un environnement Linux sans Android SDK :
-
-* Rust 1.97 : `cargo test` (tests unitaires et de conformance), `cargo fmt --check`, `cargo doc` sans avertissement ;
-  `clippy -D warnings` avec la chaîne 1.75 d'Ubuntu seulement (pas de clippy récent disponible sur place) ;
-* Kotlin : compilation avec `kotlinc` 2.0.21 (`-Werror`) et exécution des tests par un lanceur local, **pas par
-  Gradle** ; les sources ne sont donc compilées par AGP et Gradle que lors du premier passage du workflow Android ;
-* TypeScript : `npm run verify` complet ;
-* des mutations volontaires du code (inversion d'une règle d'appel, plage horaire, âge, texte, limites…) pour
-  vérifier que les tests détectent bien les régressions : toutes l'ont été, en Rust, en Kotlin et en TypeScript.
-
-**Jamais exécuté** : Windows, téléphone, `clippy` récent, `gradlew`, les tests Playwright.
-
-## 7. Suite
-
-*(Mise à jour en phase 4 : voir aussi 8.7.)*
-
-1. Trancher les points des sections 2 et 8.2 (surtout l'âge, l'accès à l'IA et la reconnaissance vocale locale).
-2. ~~Persistance~~ : faite (`9911d43`, puis la voix en phase 4).
-3. Second webview local pour un vrai écran de discussion : l'écran Companion s'affiche aujourd'hui dans la colonne
-   de 260 px de la barre latérale (8.6).
-4. Un seul adaptateur fournisseur par API, derrière une interface, avec clé dans le coffre du système.
-5. ~~Voix~~ : faite en phase 4 ; puis les appels réels (service de premier plan de type micro, permission de
-   notifications côté Android).
-
-## 8. Phase 4 — conversations vocales et choix des voix
-
-### 8.1 Ce qui existe
-
-| Brique | Rôle | Où |
-|---|---|---|
-| Réglages et choix de la voix | réglages (voix, vitesse, hauteur, volume, mode de parole, traitement en ligne, information lue) ; choix de la voix par langue avec repli annoncé ; conditions de démarrage ; lecture à voix haute jamais spontanée | `ai-companion-core/src/voice.rs` |
-| Conversation vocale | machine à états : 6 états, 14 événements, 7 actions | `voice_session.rs` |
-| Texte à lire | retire mise en forme, code, liens, adresses et emojis ; découpe en morceaux de 200 caractères ; borne de 4 000 | `speakable.rs` |
-| Consigne vocale | `build_voice_system_prompt` : quatre règles de plus, réponses courtes, pas d'emoji ; la consigne écrite est inchangée à l'octet près | `prompt.rs` |
-| Persistance et commandes | réglages dans `companions/<id>.json` ; 7 commandes Tauri | `src-tauri/src/companion.rs` |
-| Plateforme | Web Speech : voix du système, lecture, reconnaissance | `src/companion/speech.ts` |
-| Pilote | enchaîne les événements et exécute les actions décidées par le noyau | `src/companion/voiceController.ts` |
-| Écrans | section « Voix » des réglages ; panneau « Conversation vocale » dans la vue discussion | `VoiceSettings.tsx`, `VoiceConversation.tsx` |
-
-Principe d'architecture : **le noyau décide, la plateforme exécute.** Le noyau ne touche ni au micro ni au
-haut-parleur ; il reçoit ce que la plateforme sait faire (`VoiceCapabilities`) et ce qui s'est passé (un événement),
-et rend la suite (l'état et les actions). Les commandes Tauri de la voix sont sans état : l'interface garde l'état
-et le renvoie à chaque événement, la logique n'est écrite qu'une fois. Le pilote traite un événement à la fois.
-
-### 8.2 Décisions prises par défaut (à confirmer)
-
-1. **Le micro ne s'ouvre que sur une action de l'utilisateur.** Le mode par défaut est « appuyer pour parler », en
-   **deux touches** (toucher pour parler, toucher pour envoyer), non en maintenant : c'est plus accessible, à
-   confirmer. En **mains libres** (choisi par l'utilisateur), le micro se rouvre après chaque réponse qu'il a
-   demandée ; il se referme après 8 secondes de silence, une prise de parole est limitée à 60 secondes, et la
-   conversation se ferme après 5 minutes sans activité. **Aucune reprise automatique** après une panne.
-2. **Le traitement en ligne est refusé par défaut.** Aucune voix « en ligne » n'est choisie ni proposée sans
-   l'accord de l'utilisateur. Conséquence à connaître : la reconnaissance vocale d'une web view passe par un
-   service en ligne ; **sans cette autorisation, on peut choisir une voix et l'écouter, mais pas lui parler.** Une
-   reconnaissance locale (native) est à décider avant publication.
-3. **Information obligatoire avant la première utilisation** (version 1) : on parle à une IA, la voix est
-   synthétique, le micro ne s'ouvre qu'à la demande et un témoin le montre, rien n'est enregistré, et ce que
-   « en ligne » veut dire. Elle est redemandée si son contenu change sur le fond. **Texte à faire relire par un
-   juriste** (RGPD, obligation d'informer qu'on parle à une IA).
-4. **Une conversation vocale est refusée pendant un appel.** L'application ne fournit pas encore l'état d'appel :
-   la valeur passée est toujours « aucun appel » jusqu'à la phase 5.
-5. **À l'oral, les réponses sont courtes et sans emoji**, quels que soient la longueur et les emojis choisis dans
-   le profil (consigne vocale). À confirmer : c'est une décision de produit.
-6. **Jamais de parole spontanée.** Une réponse n'est lue que si elle répond à ce que l'utilisateur vient de dire ;
-   rappels et messages spontanés ne sont jamais lus. Le réglage « lire les réponses à voix haute dans la
-   discussion écrite » existe dans le noyau, le contrat et le fichier, **mais n'a pas de bouton** : il n'y a pas
-   encore de discussion écrite à lire.
-7. **Pas de clonage de voix ni d'imitation d'une personne réelle** (aucune variante ne le représente ; la consigne
-   l'interdit). Le noyau ne connaît pas l'âge apparent d'une voix : une plateforme qui le sait doit écarter
-   elle-même les voix d'enfant.
-8. **L'audio n'est jamais conservé**, et aucune transcription non plus (il n'existe pas encore d'historique). À
-   décider avec l'historique de discussion.
-9. **La fenêtre masquée coupe le micro.** Si la fenêtre devient invisible pendant l'écoute, le micro se ferme.
-10. **Langue fixée à `fr-FR`** (l'interface n'existe qu'en français), dans `speech.ts`.
-
-### 8.3 Règles de sécurité : où elles sont garanties
-
-| Règle | Garantie | Preuve |
-|---|---|---|
-| Le micro ne s'ouvre que sur l'utilisateur (ou, en mains libres, après une réponse demandée) | `voice_session::step` : `start_capture` n'existe que sur un événement `user`, ou sur `speech_finished` en mains libres ; le micro est ouvert si et seulement si l'état est `listening` | test exhaustif sur 6 × 14 × 2 × 2 combinaisons ; même propriété revérifiée sur `voice-transitions.json` par TypeScript |
-| L'assistante ne parle jamais d'elle-même | seul `assistant.reply_ready` depuis `thinking` déclenche `speak` ; une réponse tardive ou d'un tour annulé est ignorée ; `may_read_aloud` refuse rappels et messages spontanés | idem, tests du pilote, `voice-selection.json` |
-| Rien ne part en ligne sans accord | `choose_voice` ignore toute voix en ligne tant que `allow_cloud` est faux ; `readiness` refuse une reconnaissance en ligne | `voice-selection.json`, U36, U42 |
-| L'utilisateur sait qu'il parle à une IA et où sa voix est traitée | `readiness` vérifie l'information en premier ; consigne vocale : voix synthétique, jamais une personne réelle | tests, U35 |
-| Pas de deux sessions audio | `readiness` : `call_in_progress` | `voice-selection.json` (l'application n'a pas encore d'appels) |
-| Rien n'est enregistré | aucun champ ni commande ; `deny_unknown_fields` refuse par exemple un `store_audio` | tests de `companion.rs` |
-| Le micro se ferme si on annule, quitte, change d'écran ou masque la fenêtre | pilote et crochet React | tests du pilote, U45 |
-| Le texte lu ne fige pas l'application | `speakable` est linéaire (40 000 crochets ouvrants : 2,6 s avant correction ; sept entrées pathologiques, jusqu'à 400 000 caractères, passent aujourd'hui en moins d'une seconde au total) | `pathological_input_is_processed_in_linear_time` |
-
-### 8.4 Le contrat de la voix
-
-Quatre fichiers s'ajoutent à `contract/companion/` : `voice-settings.json` (41 cas), `voice-selection.json` (19 choix
-de voix, 15 conditions de démarrage, 8 lectures), `voice-transitions.json` (88 lignes qui couvrent les 336
-combinaisons, sans doublon) et `speakable-cases.json` (60 cas). `vocabulary.json` gagne 12 énumérations et 13
-limites. Rust, TypeScript et la garde `check:companion` les rejouent ; **Kotlin ne les reprend pas encore** : les
-exemptions sont déclarées avec leur raison (`scripts/check-companion.mjs`, `VocabularyTest.kt`), comme pour la
-mémoire.
-
-### 8.5 Ce qui a réellement été exécuté
-
-* **Rust 1.97 (apt)** : `cargo fmt --check`, `cargo clippy --all-targets -D warnings` (cette fois avec un clippy
-  récent), 103 tests unitaires et 12 de conformance du noyau.
-* **Référence indépendante** : les valeurs attendues des fichiers de la voix viennent d'une implémentation Python
-  écrite à part. `speakable` a de plus été comparé à Rust sur **35 000 textes aléatoires** (markdown, adresses,
-  emojis, mots géants, crochets…) : 0 divergence. Ce script n'est pas dans le dépôt.
-* **Défauts volontaires** : 36 dans le noyau, 22 dans le pilote, 16 dans l'interface ; tous détectés (deux mutants
-  « équivalents », sans effet observable, ont été écartés). Une mutation a d'abord survécu (limite de découpage à
-  200 caractères) : des cas aux bornes ont été ajoutés.
-* **`src-tauri/src/companion.rs`** : ses 10 tests (3 existants, que la CI ne lance pas, et 7 nouveaux) ont été
-  exécutés contre une maquette minimale de `tauri::State` et de `#[tauri::command]`, avec `clippy -D warnings`
-  propre. **Le crate `src-tauri` lui-même n'a pas été compilé** (il demande Rust 1.92 et webkit2gtk). La CI ne
-  lance pas `cargo test` sur `src-tauri` : cela vaudrait la peine de le faire.
-* **TypeScript** : `npm run verify` (79 tests), `npm run test:ui` (51 scénarios Playwright dans Chromium, dont 13
-  pour la voix avec de faux moteurs Web Speech, à 260 px de large).
-* **Kotlin** : compilation avec `kotlinc` 2.0.21 (`-Werror`) et 30 tests JUnit (org.json 20240303 compilé depuis ses
-  sources), **pas par Gradle**.
-
-**Jamais exécuté** : un vrai moteur de parole (voix et reconnaissance) dans WebView2 ou une web view Android ;
-l'autorisation du micro par ces web views ; Windows ; téléphone ; Gradle ; la compilation de `src-tauri`.
-
-### 8.6 Limites connues
-
-* **Reconnaissance vocale** : dans une web view, `SpeechRecognition` passe par un service en ligne et n'est peut-être
-  pas exposée par WebView2 ou par une web view Android. L'écran le dit ; choisir et écouter une voix fonctionne sans.
-  L'ajout d'une reconnaissance locale reste à décider.
-* **Pas de discussion écrite** : `companion_reply` bâtit déjà la consigne système (vocale ou écrite) à partir du
-  profil et des seuls souvenirs autorisés, puis répond « connexion IA non configurée ». On peut donc tester le
-  micro et la transcription, mais l'assistante ne répond pas encore.
-* **L'écran Companion s'affiche dans la colonne de 260 px** de la barre latérale. En le mesurant, l'en-tête
-  débordait de 66 px (page qui défile de côté) et les bannières de confirmation et d'erreur n'avaient aucun style :
-  les deux sont corrigés. La ligne d'ajout de souvenir (phase 3) reste très comprimée à cette largeur. Un second
-  webview reste nécessaire pour un vrai écran de discussion.
-* **Android** : ni miroir Kotlin de la voix, ni adaptateurs natifs (`TextToSpeech`, `SpeechRecognizer`).
-* **Retour en arrière de version** : `deny_unknown_fields` fait refuser par une version antérieure un fichier
-  contenant des réglages de voix.
-
-### 8.7 Suite
-
-1. Trancher les points de 8.2, surtout la reconnaissance locale et la relecture juridique de l'information.
-2. Adaptateur fournisseur : remplacer la dernière ligne de `companion_reply` ; la discussion écrite pourra alors lire
-   ses réponses (`companion_may_read_aloud`) et recevra son bouton.
-3. Phase 5 : fournir l'état réel d'un appel à `readiness`.
-4. Reprendre la voix côté Android (miroir Kotlin, adaptateurs natifs) avec son écran.
+Le micro ne s'ouvre qu'après une action explicite. L'accord aux traitements en ligne reste désactivé par défaut,
+l'information sur la voix doit être reconnue avant de démarrer et les transitions sont décidées par le noyau commun.
+Le navigateur peut envoyer l'audio au service de reconnaissance qu'il fournit ; l'interface l'annonce comme un
+traitement en ligne et respecte le réglage de consentement.

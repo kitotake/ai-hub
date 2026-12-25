@@ -51,7 +51,33 @@ export async function buildUi() {
   return { out, css: readFileSync(join(out, "app.css"), "utf8") };
 }
 
+/** Bundles the AI Companion window (src/companion/main.tsx) against the same mock backend. */
+export async function buildCompanionUi({ bridge } = {}) {
+  // `bridge` (URL of the Rust test bridge) builds the REAL interface against the REAL backend instead of the mock.
+  const target = bridge ? join(here, ".out-real") : out;
+  mkdirSync(target, { recursive: true });
+  const mock = join(here, bridge ? "real-invoke.ts" : "mock-tauri.ts");
+  await esbuild.build({
+    entryPoints: [join(root, "src/companion/main.tsx")],
+    bundle: true,
+    outdir: target,
+    entryNames: "companion",
+    jsx: "automatic",
+    define: { "process.env.NODE_ENV": '"development"', ...(bridge ? { BRIDGE: JSON.stringify(bridge) } : {}) },
+    alias: { "@tauri-apps/api/core": mock, "@tauri-apps/api/event": mock },
+    nodePaths: (process.env.NODE_PATH ?? "").split(delimiter).filter(Boolean),
+    plugins: [scssPlugin],
+    logLevel: "warning",
+  });
+  writeFileSync(
+    join(target, "companion.html"),
+    '<!doctype html><html lang="fr"><head><meta charset="UTF-8"><link rel="stylesheet" href="companion.css"></head><body><div id="root"></div><script src="companion.js"></script></body></html>',
+  );
+  return { out: target, css: readFileSync(join(target, "companion.css"), "utf8"), js: readFileSync(join(target, "companion.js"), "utf8") };
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { out: dir } = await buildUi();
+  await buildCompanionUi();
   console.log("UI bundle written to", dir);
 }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api } from "../api";
+import { companionApi } from "../companion/api";
 import type { VoiceBlock, VoiceChoice, VoiceSettings, VoiceState } from "../companion/contract";
 import { CONVERSATION_LANGUAGE } from "../companion/speech";
 import { useSpeechCapabilities, useVoiceConversation } from "../companion/useVoice";
@@ -49,9 +49,9 @@ export function VoiceConversation({ companionId, name, settings, onOpenSettings 
     let current = true;
     setFailed(false);
     Promise.all([
-      api.chooseVoice(settings, capabilities, CONVERSATION_LANGUAGE),
+      companionApi.chooseVoice(settings, capabilities, CONVERSATION_LANGUAGE),
       // No call exists in the application yet: the calls phase will provide this value.
-      api.voiceReadiness(settings, capabilities, CONVERSATION_LANGUAGE, false),
+      companionApi.voiceReadiness(settings, capabilities, CONVERSATION_LANGUAGE, false),
     ])
       .then(([picked, blocked]) => {
         if (!current) return;
@@ -69,7 +69,7 @@ export function VoiceConversation({ companionId, name, settings, onOpenSettings 
     voiceId: choice?.voice_id ?? null,
     language: CONVERSATION_LANGUAGE,
     mayStart: block === null,
-    reply: (transcript) => api.companionReply(companionId, transcript, true),
+    reply: (transcript) => companionApi.companionReply(companionId, transcript, true),
   });
   const { view } = conversation;
   const open = view.state !== "off";
